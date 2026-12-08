@@ -122,9 +122,13 @@ class ExampleRobolectricTest {
     }
 
     composeTestRule.onNodeWithTag("month_year_pill").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("vertical_weekday_grid").assertIsDisplayed()
     listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach { dayHeader ->
       composeTestRule.onNodeWithText(dayHeader).assertIsDisplayed()
     }
+    val sunTop = composeTestRule.onNodeWithTag("weekday_header_sun").fetchSemanticsNode().boundsInRoot.top
+    val satTop = composeTestRule.onNodeWithTag("weekday_header_sat").fetchSemanticsNode().boundsInRoot.top
+    assertTrue("Expected vertical Sun-to-Sat rows", sunTop < satTop)
     composeTestRule.onNodeWithTag("day_cell_2026-08-01").assertIsDisplayed()
     composeTestRule.onNodeWithTag("day_cell_2026-08-31").assertIsDisplayed()
     composeTestRule.onNodeWithText("August").assertIsDisplayed()

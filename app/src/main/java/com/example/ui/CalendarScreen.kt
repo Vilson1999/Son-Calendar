@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -63,7 +61,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +81,6 @@ import com.example.R
 import com.example.data.HinduPanchangEngine
 import com.example.model.CalendarSettings
 import com.example.model.ColorIntensity
-import com.example.model.HolidayCategory
 import com.example.model.IndianHoliday
 import com.example.model.PanchangDayInfo
 import com.example.model.ThemePreference
@@ -98,14 +94,6 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private val SUNDAY_FIRST_HEADERS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-
-private enum class MonthListFilter(val label: String) {
-  ALL("All"),
-  FESTIVALS("Festivals"),
-  HOLIDAYS("Holidays"),
-  JAYANTI("Jayantis"),
-  PANCHANG("Panchang"),
-}
 
 @Composable
 fun CalendarScreen(
@@ -128,29 +116,11 @@ fun CalendarScreen(
 
   val currentOnPreviousMonth by rememberUpdatedState(onPreviousMonth)
   val currentOnNextMonth by rememberUpdatedState(onNextMonth)
-  var selectedFilter by rememberSaveable { mutableStateOf(MonthListFilter.ALL) }
 
   val selectedPanchang =
     remember(uiState.selectedDate, uiState.panchangByDate) {
       uiState.panchangByDate[uiState.selectedDate]
         ?: HinduPanchangEngine.computePanchang(uiState.selectedDate)
-    }
-
-  val filteredHolidays =
-    remember(uiState.monthHolidays, selectedFilter) {
-      when (selectedFilter) {
-        MonthListFilter.ALL -> uiState.monthHolidays
-        MonthListFilter.FESTIVALS ->
-          uiState.monthHolidays.filter { it.category == HolidayCategory.FESTIVAL }
-        MonthListFilter.HOLIDAYS ->
-          uiState.monthHolidays.filter {
-            it.category == HolidayCategory.NATIONAL || it.category == HolidayCategory.REGIONAL
-          }
-        MonthListFilter.JAYANTI ->
-          uiState.monthHolidays.filter { it.category == HolidayCategory.JAYANTI }
-        MonthListFilter.PANCHANG ->
-          uiState.monthHolidays.filter { it.category == HolidayCategory.PANCHANG }
-      }
     }
 
   Scaffold(
@@ -227,9 +197,7 @@ fun CalendarScreen(
               isDark = isDark,
             )
             MonthHolidaysList(
-              monthHolidays = filteredHolidays,
-              selectedFilter = selectedFilter,
-              onSelectFilter = { selectedFilter = it },
+              monthHolidays = uiState.monthHolidays,
               selectedDate = uiState.selectedDate,
               isDark = isDark,
               onSelectDate = onSelectDate,
@@ -260,9 +228,7 @@ fun CalendarScreen(
           )
 
           MonthHolidaysList(
-            monthHolidays = filteredHolidays,
-            selectedFilter = selectedFilter,
-            onSelectFilter = { selectedFilter = it },
+            monthHolidays = uiState.monthHolidays,
             selectedDate = uiState.selectedDate,
             isDark = isDark,
             onSelectDate = onSelectDate,
@@ -534,64 +500,72 @@ private fun SingleMonthCalendarCard(
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-      Row(
-        modifier = Modifier.fillMaxWidth().testTag("weekday_header_row"),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-      ) {
-        SUNDAY_FIRST_HEADERS.forEachIndexed { index, dayLabel ->
-          val isSunday = index == 0
-          Text(
-            text = dayLabel,
-            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color =
-              if (isSunday) {
-                if (isDark) Color(0xFFEF9A9A) else Color(0xFFC62828)
-              } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-              },
-          )
-        }
-      }
-
-      HorizontalDivider(
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-        modifier = Modifier.padding(bottom = 8.dp),
-      )
-
       AnimatedContent(
         targetState = yearMonth,
         transitionSpec = { fadeIn() togetherWith fadeOut() },
         label = "SingleMonthTransition",
       ) { activeYm ->
-        val cells = remember(activeYm) { buildSundayFirstMonthCells(activeYm) }
-        val rows = cells.chunked(7)
+        val grid = remember(activeYm) { buildVerticalWeekdayGrid(activeYm) }
 
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-          rows.forEach { week ->
+        Column(
+          verticalArrangement = Arrangement.spacedBy(5.dp),
+          modifier = Modifier.fillMaxWidth().testTag("vertical_weekday_grid"),
+        ) {
+          SUNDAY_FIRST_HEADERS.forEachIndexed { dayRowIndex, dayLabel ->
+            val isSunday = dayRowIndex == 0
+            val rowDates = grid[dayRowIndex]
+
             Row(
               modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-              week.forEachIndexed { colIndex, date ->
+              Surface(
+                shape = RoundedCornerShape(8.dp),
+                color =
+                  if (isSunday) {
+                    if (isDark) Color(0xFF2D1919) else Color(0xFFFDECEC)
+                  } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                  },
+                modifier =
+                  Modifier.width(44.dp)
+                    .height(42.dp)
+                    .testTag("weekday_header_${dayLabel.lowercase()}"),
+              ) {
+                Box(contentAlignment = Alignment.Center) {
+                  Text(
+                    text = dayLabel,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color =
+                      if (isSunday) {
+                        if (isDark) Color(0xFFEF9A9A) else Color(0xFFC62828)
+                      } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                      },
+                  )
+                }
+              }
+
+              rowDates.forEach { date ->
                 if (date == null) {
-                  Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
+                  Spacer(modifier = Modifier.weight(1f).height(42.dp))
                 } else {
                   val dayHolidays = holidaysByDate[date].orEmpty()
                   DayCell(
                     date = date,
                     isToday = date == today,
                     isSelected = date == selectedDate,
-                    isSunday = colIndex == 0,
+                    isSunday = isSunday,
                     holidays = dayHolidays,
                     settings = settings,
                     isDark = isDark,
                     onClick = { onSelectDate(date) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(42.dp),
                   )
                 }
               }
@@ -637,7 +611,6 @@ private fun DayCell(
   Box(
     modifier =
       modifier
-        .aspectRatio(1f)
         .clip(RoundedCornerShape(8.dp))
         .background(backgroundColor)
         .then(
@@ -656,7 +629,7 @@ private fun DayCell(
       if (isToday) {
         Box(
           modifier =
-            Modifier.size(24.dp)
+            Modifier.size(23.dp)
               .clip(CircleShape)
               .background(MaterialTheme.colorScheme.primary),
           contentAlignment = Alignment.Center,
@@ -806,8 +779,6 @@ private fun SelectedDayCard(
 @Composable
 private fun MonthHolidaysList(
   monthHolidays: List<IndianHoliday>,
-  selectedFilter: MonthListFilter,
-  onSelectFilter: (MonthListFilter) -> Unit,
   selectedDate: LocalDate,
   isDark: Boolean,
   onSelectDate: (LocalDate) -> Unit,
@@ -815,7 +786,7 @@ private fun MonthHolidaysList(
 ) {
   Column(modifier = modifier.fillMaxWidth()) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+      modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -830,40 +801,6 @@ private fun MonthHolidaysList(
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.Bold,
       )
-    }
-
-    LazyRow(
-      modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      items(MonthListFilter.entries) { filter ->
-        val isSelected = filter == selectedFilter
-        Surface(
-          onClick = { onSelectFilter(filter) },
-          shape = RoundedCornerShape(50),
-          color =
-            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant,
-          border =
-            BorderStroke(
-              width = 1.dp,
-              color =
-                if (isSelected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-            ),
-          modifier = Modifier.testTag("filter_chip_${filter.name.lowercase()}"),
-        ) {
-          Text(
-            text = filter.label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color =
-              if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-              else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-          )
-        }
-      }
     }
 
     if (monthHolidays.isNotEmpty()) {
@@ -970,16 +907,21 @@ private fun MonthHolidaysList(
   }
 }
 
-private fun buildSundayFirstMonthCells(yearMonth: YearMonth): List<LocalDate?> {
+/**
+ * Builds a 7-row (Sunday..Saturday) by N-week-column grid for vertical Indian wall-calendar layout.
+ */
+private fun buildVerticalWeekdayGrid(yearMonth: YearMonth): List<List<LocalDate?>> {
   val firstDay = yearMonth.atDay(1)
   val leadingBlanks = firstDay.dayOfWeek.value % 7
   val totalDays = yearMonth.lengthOfMonth()
   val totalWeeks = (leadingBlanks + totalDays + 6) / 7
-  val totalCells = totalWeeks * 7
-  val cells = MutableList<LocalDate?>(totalCells) { null }
+  val grid = List(7) { MutableList<LocalDate?>(totalWeeks) { null } }
 
   for (day in 1..totalDays) {
-    cells[leadingBlanks + day - 1] = yearMonth.atDay(day)
+    val linearIndex = leadingBlanks + day - 1
+    val weekdayRow = linearIndex % 7
+    val weekCol = linearIndex / 7
+    grid[weekdayRow][weekCol] = yearMonth.atDay(day)
   }
-  return cells
+  return grid
 }
