@@ -1,0 +1,8 @@
+{
+  "name": "Son Calendar",
+  "description": "Lightweight offline Indian calendar featuring national holidays, festivals, jayantis, and regional events with color-coded month views.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
