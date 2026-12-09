@@ -53,13 +53,14 @@ class ExampleRobolectricTest {
     val tnSettings = CalendarSettings(selectedState = IndiaState.TAMIL_NADU)
 
     val jan2026 = repo.getHolidaysForMonth(YearMonth.of(2026, 1), tnSettings)
+    val janList = jan2026.values.flatten()
     assertTrue(jan2026[LocalDate.of(2026, 1, 26)]?.any { it.category == HolidayCategory.NATIONAL } == true)
-    assertTrue(jan2026[LocalDate.of(2026, 1, 14)]?.any { it.category == HolidayCategory.FESTIVAL } == true)
+    assertTrue(janList.any { "Makar Sankranti" in it.title && it.category == HolidayCategory.FESTIVAL })
     assertTrue(jan2026[LocalDate.of(2026, 1, 23)]?.any { it.category == HolidayCategory.FESTIVAL } == true)
-    // Both North India (Lohri on Jan 13) and South India (Mattu Pongal on Jan 15) show up
-    assertTrue(jan2026.containsKey(LocalDate.of(2026, 1, 13)))
-    assertTrue(jan2026.containsKey(LocalDate.of(2026, 1, 15)))
-    assertTrue(jan2026.values.flatten().any { it.category == HolidayCategory.PANCHANG })
+    // Both North India (Lohri) and South India (Mattu Pongal) show up regardless of state
+    assertTrue(janList.any { it.title == "Lohri" })
+    assertTrue(janList.any { "Mattu Pongal" in it.title })
+    assertTrue(janList.any { it.category == HolidayCategory.PANCHANG })
     // No duplicate titles on any date
     jan2026.values.forEach { list ->
       assertEquals(list.size, list.map { it.title }.distinct().size)

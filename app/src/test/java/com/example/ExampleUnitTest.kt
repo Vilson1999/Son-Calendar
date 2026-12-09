@@ -196,4 +196,25 @@ class ExampleUnitTest {
       }
     }
   }
+
+  @Test
+  fun jan_2026_and_full_range_include_all_india_lunar_and_solar_festivals() {
+    val janList = HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 1), IndiaState.TAMIL_NADU)
+    assertTrue(janList.any { "Makar Sankranti" in it.title && it.category == HolidayCategory.FESTIVAL })
+    assertTrue(janList.any { it.date == LocalDate.of(2026, 1, 23) && it.category == HolidayCategory.FESTIVAL })
+    assertTrue(janList.any { it.title == "Lohri" })
+    assertTrue(janList.any { "Mattu Pongal" in it.title })
+    assertTrue(janList.any { it.category == HolidayCategory.PANCHANG })
+
+    for (year in listOf(1980, 1995, 2010, 2035, 2050)) {
+      val yearly =
+        (1..12).flatMap { m ->
+          HinduPanchangEngine.computeMonthHolidays(YearMonth.of(year, m), IndiaState.UTTAR_PRADESH)
+        }
+      assertTrue("Missing Diwali in $year", yearly.any { "Diwali" in it.title })
+      assertTrue("Missing Holi in $year", yearly.any { "Holi" in it.title })
+      assertTrue("Missing Ekadashi in $year", yearly.any { "Ekadashi" in it.title })
+      assertTrue("Missing Maha Shivaratri in $year", yearly.any { "Maha Shivaratri" in it.title })
+    }
+  }
 }

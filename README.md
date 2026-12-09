@@ -1,12 +1,10 @@
 <table>
   <tr>
     <td valign="middle">
-      <img src="app/src/main/res/drawable/utsav_calendar_icon_1796712604253.jpg" width="120" height="120" alt="Son Calendar App Icon" />
+      <img src="app/src/main/res/drawable/utsav_calendar_icon_1796712604253.jpg" width="150" height="150" alt="Son Calendar App Icon" />
     </td>
     <td valign="middle">
       <h1>Son Calendar</h1>
-      <p><strong>100% Offline Indian Vikram Samvat Calendar, Panchang &amp; All-India Festival App (1980–2050)</strong></p>
-      <p>Version 2.0.0 &bull; Android 9.0 – 16 (API 28–36) &bull; Kotlin &amp; Jetpack Compose</p>
     </td>
   </tr>
 </table>
@@ -32,6 +30,9 @@
 ---
 
 ## Main Details
+
+**100% Offline Indian Vikram Samvat Calendar, Panchang & All-India Festival App (1980–2050)**  
+Version `2.0.0` • Android 9.0 – 16 (API 28–36) • Kotlin & Jetpack Compose
 
 **Son Calendar** is a fast, lightweight, zero-permission offline Android calendar built around the **Indian Vikram Samvat Lunar Calendar** and **Pan-India Festivals**. It combines a classic vertical Sunday-to-Saturday Indian wall-calendar grid with a built-in astronomical Panchang engine spanning **1980 to 2050**.
 
