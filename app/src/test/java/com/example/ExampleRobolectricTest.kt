@@ -195,6 +195,88 @@ class ExampleRobolectricTest {
   }
 
   @Test
+  fun `home hides panchang timings when showPanchangObservances is false`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = IndianHolidayRepository(context)
+    val ym = YearMonth.of(2026, 12)
+    val settings = CalendarSettings(showPanchangObservances = false)
+    val holidaysMap = repo.getHolidaysForMonth(ym, settings)
+    val panchangMap = repo.getPanchangForMonth(ym, settings.selectedState)
+
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        CalendarScreen(
+          uiState =
+            CalendarUiState(
+              currentYearMonth = ym,
+              selectedDate = LocalDate.of(2026, 12, 9),
+              today = LocalDate.of(2026, 12, 9),
+              holidaysByDate = holidaysMap,
+              panchangByDate = panchangMap,
+              monthHolidays = holidaysMap.values.flatten(),
+              settings = settings,
+              isInitialized = true,
+            ),
+          selectableYears = (1980..2050).toList(),
+          onSelectMonth = {},
+          onSelectYear = {},
+          onPreviousMonth = {},
+          onNextMonth = {},
+          onGoToToday = {},
+          onSelectDate = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("panchang_timings").assertDoesNotExist()
+  }
+
+  @Test
+  fun `home shows very important panchang items even when showPanchangObservances is false`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = IndianHolidayRepository(context)
+    val ym = YearMonth.of(2026, 3)
+    val settings =
+      CalendarSettings(selectedState = IndiaState.WEST_BENGAL, showPanchangObservances = false)
+    val holidaysMap = repo.getHolidaysForMonth(ym, settings)
+    val panchangMap = repo.getPanchangForMonth(ym, settings.selectedState)
+
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        CalendarScreen(
+          uiState =
+            CalendarUiState(
+              currentYearMonth = ym,
+              selectedDate = LocalDate.of(2026, 3, 3),
+              today = LocalDate.of(2026, 3, 3),
+              holidaysByDate = holidaysMap,
+              panchangByDate = panchangMap,
+              monthHolidays = holidaysMap.values.flatten(),
+              settings = settings,
+              isInitialized = true,
+            ),
+          selectableYears = (1980..2050).toList(),
+          onSelectMonth = {},
+          onSelectYear = {},
+          onPreviousMonth = {},
+          onNextMonth = {},
+          onGoToToday = {},
+          onSelectDate = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Chandra Grahan", substring = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Purnima Vrat", substring = true).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Mangalvar Vrat", substring = true).assertDoesNotExist()
+  }
+
+  @Test
   fun `splash screen displays app icon, app name, and Vilson Sonkar`() {
     composeTestRule.setContent {
       UtsavCalendarTheme {

@@ -180,6 +180,7 @@ fun CalendarScreen(
             selectedDate = uiState.selectedDate,
             selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
             selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
+            showPanchang = uiState.settings.showPanchangObservances,
             monthHolidays = uiState.monthHolidays,
             isDark = isDark,
             onSelectDate = onSelectDate,
@@ -205,6 +206,7 @@ fun CalendarScreen(
             selectedDate = uiState.selectedDate,
             selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
             selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
+            showPanchang = uiState.settings.showPanchangObservances,
             monthHolidays = uiState.monthHolidays,
             isDark = isDark,
             onSelectDate = onSelectDate,
@@ -642,6 +644,7 @@ private fun SelectedDayCard(
   selectedDate: LocalDate,
   holidays: List<IndianHoliday>,
   panchang: PanchangDayInfo?,
+  showPanchang: Boolean,
   isDark: Boolean,
 ) {
   val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH) }
@@ -707,7 +710,15 @@ private fun SelectedDayCard(
         }
       }
 
-      if (panchang != null) {
+      if (
+        panchang != null &&
+          (showPanchang ||
+            panchang.isImportantGrahan ||
+            panchang.importantMuhuratNote != null ||
+            panchang.isImportantLagna ||
+            panchang.isImportantSnanDaan ||
+            panchang.importantVratNote != null)
+      ) {
         Spacer(modifier = Modifier.height(8.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
         Spacer(modifier = Modifier.height(8.dp))
@@ -715,28 +726,42 @@ private fun SelectedDayCard(
           verticalArrangement = Arrangement.spacedBy(4.dp),
           modifier = Modifier.fillMaxWidth().testTag("panchang_timings"),
         ) {
-          PanchangTimingRow(
-            label = "Grahan",
-            value = panchang.grahanNote ?: "None",
-            highlight = panchang.grahanNote != null,
-          )
-          PanchangTimingRow(
-            label = "Muhurat",
-            value =
-              "Abhijit ${panchang.abhijitMuhurat} • Brahma ${panchang.brahmaMuhurat} • Rahu ${panchang.rahuKaal}",
-          )
-          PanchangTimingRow(
-            label = "Lagna",
-            value = "${panchang.udayaLagna} • ${panchang.lagnaMuhuratNote}",
-          )
-          PanchangTimingRow(
-            label = "Snan/Daan",
-            value = panchang.snanDaanNote,
-          )
-          PanchangTimingRow(
-            label = "Vrat",
-            value = panchang.vratNote,
-          )
+          if (showPanchang || panchang.isImportantGrahan) {
+            PanchangTimingRow(
+              label = "Grahan",
+              value = panchang.grahanNote ?: "None",
+              highlight = panchang.grahanNote != null,
+            )
+          }
+          if (showPanchang || panchang.importantMuhuratNote != null) {
+            PanchangTimingRow(
+              label = "Muhurat",
+              value =
+                if (showPanchang) {
+                  "Abhijit ${panchang.abhijitMuhurat} • Brahma ${panchang.brahmaMuhurat} • Rahu ${panchang.rahuKaal}"
+                } else {
+                  panchang.importantMuhuratNote!!
+                },
+            )
+          }
+          if (showPanchang || panchang.isImportantLagna) {
+            PanchangTimingRow(
+              label = "Lagna",
+              value = "${panchang.udayaLagna} • ${panchang.lagnaMuhuratNote}",
+            )
+          }
+          if (showPanchang || panchang.isImportantSnanDaan) {
+            PanchangTimingRow(
+              label = "Snan/Daan",
+              value = panchang.snanDaanNote,
+            )
+          }
+          if (showPanchang || panchang.importantVratNote != null) {
+            PanchangTimingRow(
+              label = "Vrat",
+              value = if (showPanchang) panchang.vratNote else panchang.importantVratNote!!,
+            )
+          }
         }
       }
     }
@@ -777,6 +802,7 @@ private fun CalendarDetailsAndHolidaysList(
   selectedDate: LocalDate,
   selectedDayHolidays: List<IndianHoliday>,
   selectedPanchang: PanchangDayInfo?,
+  showPanchang: Boolean,
   monthHolidays: List<IndianHoliday>,
   isDark: Boolean,
   onSelectDate: (LocalDate) -> Unit,
@@ -792,6 +818,7 @@ private fun CalendarDetailsAndHolidaysList(
         selectedDate = selectedDate,
         holidays = selectedDayHolidays,
         panchang = selectedPanchang,
+        showPanchang = showPanchang,
         isDark = isDark,
       )
     }

@@ -89,4 +89,62 @@ class ExampleUnitTest {
       HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 3), IndiaState.WEST_BENGAL)
     assertTrue(marchHolidays.any { it.date == LocalDate.of(2026, 3, 3) && "Grahan" in it.title })
   }
+
+  @Test
+  fun important_panchang_events_marked_while_ordinary_day_has_none() {
+    val ordinaryDay =
+      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 12, 9), IndiaState.UTTAR_PRADESH)
+    assertEquals(false, ordinaryDay.isImportantGrahan)
+    assertEquals(null, ordinaryDay.importantMuhuratNote)
+    assertEquals(false, ordinaryDay.isImportantLagna)
+    assertEquals(false, ordinaryDay.isImportantSnanDaan)
+    assertEquals(null, ordinaryDay.importantVratNote)
+
+    // Very important Grahan + Purnima Snan/Daan + Purnima Vrat
+    val grahanPurnima =
+      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 3, 3), IndiaState.WEST_BENGAL)
+    assertTrue(grahanPurnima.isImportantGrahan)
+    assertTrue(grahanPurnima.isImportantSnanDaan)
+    assertTrue(grahanPurnima.importantVratNote?.contains("Purnima Vrat") == true)
+
+    // Very important Ekadashi Snan/Daan + Ekadashi Vrat (Dec 20, 2026)
+    val ekadashiDay =
+      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 12, 20), IndiaState.UTTAR_PRADESH)
+    assertTrue(ekadashiDay.isImportantSnanDaan)
+    assertTrue(ekadashiDay.importantVratNote?.contains("Ekadashi") == true)
+
+    // Very important Muhurat & Lagna festival (Akshaya Tritiya, April 2026)
+    val akshayaDate =
+      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 4), IndiaState.UTTAR_PRADESH)
+        .first { "Akshaya Tritiya" in it.title }
+        .date
+    val akshayaDay =
+      HinduPanchangEngine.computePanchang(akshayaDate, IndiaState.UTTAR_PRADESH)
+    assertTrue(akshayaDay.importantMuhuratNote != null)
+    assertTrue(akshayaDay.isImportantLagna)
+    assertTrue(akshayaDay.isImportantSnanDaan)
+
+    // Toggle off hides routine Panchang items in monthly list but keeps Grahan
+    val toggleOff = CalendarSettings(showPanchangObservances = false)
+    val grahanHoliday =
+      IndianHoliday(
+        date = LocalDate.of(2026, 3, 3),
+        title = "Chandra Grahan",
+        category = HolidayCategory.PANCHANG,
+        region = IndiaRegion.ALL_INDIA,
+        stateTag = "West Bengal",
+        summary = "Lunar Eclipse",
+      )
+    val routinePanchang =
+      IndianHoliday(
+        date = LocalDate.of(2026, 12, 20),
+        title = "Mokshada Ekadashi",
+        category = HolidayCategory.PANCHANG,
+        region = IndiaRegion.ALL_INDIA,
+        stateTag = "Uttar Pradesh",
+        summary = "Ekadashi",
+      )
+    assertTrue(toggleOff.matches(grahanHoliday))
+    assertEquals(false, toggleOff.matches(routinePanchang))
+  }
 }

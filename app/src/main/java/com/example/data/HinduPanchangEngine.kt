@@ -297,6 +297,17 @@ object HinduPanchangEngine {
     val isBhadra = karanaName == "Vishti"
     val isRikta = snap.tithi in RIKTA_TITHIS
     val isShubhNakshatra = snap.nakshatra in SHUBH_VIVAH_NAKSHATRAS
+    val isShubhVivahDay =
+      isShubhNakshatra &&
+        !isKharmas &&
+        !isChaturmas &&
+        !snap.isAdhikaMasa &&
+        !isBhadra &&
+        !isRikta &&
+        snap.tithi != 30 &&
+        date.dayOfWeek != DayOfWeek.TUESDAY &&
+        !(grahanEvent != null && grahanEvent.isVisibleInState)
+
     val lagnaMuhuratNote =
       when {
         grahanEvent != null && grahanEvent.isVisibleInState -> "Grahan Sutak"
@@ -305,8 +316,8 @@ object HinduPanchangEngine {
         isChaturmas -> "Chaturmas"
         snap.tithi == 30 -> "Amavasya"
         isBhadra || isRikta -> "Madhyam (${tithiName})"
-        isShubhNakshatra && date.dayOfWeek != DayOfWeek.TUESDAY ->
-          "Shubh (${NAKSHATRA_NAMES[(snap.nakshatra - 1).coerceIn(0, 26)]})"
+        isShubhVivahDay ->
+          "Shubh Vivah (${NAKSHATRA_NAMES[(snap.nakshatra - 1).coerceIn(0, 26)]})"
         else -> "Madhyam Shubh"
       }
 
@@ -315,6 +326,16 @@ object HinduPanchangEngine {
     val arunodayaStart = formatIstTime(sunriseHours - 0.8)
     val sangavaEnd = formatIstTime(sunriseHours + 1.6)
     val middayTime = formatIstTime(solarNoon)
+    val isImportantSnanDaan =
+      (grahanEvent != null && grahanEvent.isVisibleInState) ||
+        isSankranti ||
+        snap.tithi == 15 ||
+        snap.tithi == 30 ||
+        snap.tithi == 11 ||
+        snap.tithi == 26 ||
+        (!snap.isAdhikaMasa && snap.amantaMasaIndex == 1 && snap.tithi == 3) ||
+        (!snap.isAdhikaMasa && snap.amantaMasaIndex == 2 && snap.tithi == 10)
+
     val snanDaanNote =
       when {
         grahanEvent != null && grahanEvent.isVisibleInState ->
@@ -389,12 +410,11 @@ object HinduPanchangEngine {
         DayOfWeek.SATURDAY -> "Shanivar Vrat ($sunriseStr–$sunsetStr)"
         DayOfWeek.SUNDAY -> "Ravivar Vrat ($sunriseStr–$sunsetStr)"
       }
+    val distinctVratSignals = vratSignals.distinct()
+    val importantVratNote =
+      if (distinctVratSignals.isNotEmpty()) distinctVratSignals.joinToString(" • ") else null
     val vratNote =
-      if (vratSignals.isNotEmpty()) {
-        "${vratSignals.distinct().joinToString(" • ")} • $weekdayVrat"
-      } else {
-        weekdayVrat
-      }
+      if (importantVratNote != null) "$importantVratNote • $weekdayVrat" else weekdayVrat
 
     val abhijitLabel =
       if (date.dayOfWeek == DayOfWeek.WEDNESDAY) {
@@ -402,6 +422,30 @@ object HinduPanchangEngine {
       } else {
         "${formatIstTime(solarNoon - abhijitHalf)}–${formatIstTime(solarNoon + abhijitHalf)}"
       }
+    val brahmaRange = "${formatIstTime(brahmaStart)}–${formatIstTime(brahmaEnd)}"
+
+    val isGuruOrRaviPushya =
+      snap.nakshatra == 8 &&
+        (date.dayOfWeek == DayOfWeek.THURSDAY || date.dayOfWeek == DayOfWeek.SUNDAY)
+    val isMajorMuhuratFestival =
+      !snap.isAdhikaMasa &&
+        ((snap.amantaMasaIndex == 0 && snap.tithi == 1) || // Ugadi / Gudi Padwa
+          (snap.amantaMasaIndex == 1 && snap.tithi == 3) || // Akshaya Tritiya
+          (snap.amantaMasaIndex == 6 && snap.tithi == 10) || // Vijayadashami
+          (snap.amantaMasaIndex == 6 && snap.tithi == 28) || // Dhanteras
+          (snap.amantaMasaIndex == 10 && snap.tithi == 5)) // Basant Panchami
+    val importantMuhuratNote =
+      when {
+        isGuruOrRaviPushya -> {
+          val yogaLabel = if (date.dayOfWeek == DayOfWeek.THURSDAY) "Guru Pushya" else "Ravi Pushya"
+          "$yogaLabel • Abhijit $abhijitLabel"
+        }
+        isMajorMuhuratFestival -> "Shubh Muhurat • Abhijit $abhijitLabel"
+        isShubhVivahDay -> "Vivah Muhurat • Abhijit $abhijitLabel"
+        else -> null
+      }
+    val isImportantLagna =
+      isShubhVivahDay || isMajorMuhuratFestival || (grahanEvent != null && grahanEvent.isVisibleInState)
 
     return PanchangDayInfo(
       tithiName = tithiName,
@@ -419,7 +463,7 @@ object HinduPanchangEngine {
       lunarSystemLabel = state.lunarSystem.label,
       sunriseIst = sunriseStr,
       sunsetIst = sunsetStr,
-      brahmaMuhurat = "${formatIstTime(brahmaStart)}–${formatIstTime(brahmaEnd)}",
+      brahmaMuhurat = brahmaRange,
       abhijitMuhurat = abhijitLabel,
       rahuKaal = "${formatIstTime(rahuStart)}–${formatIstTime(rahuEnd)}",
       udayaLagna = udayaLagna,
@@ -427,6 +471,11 @@ object HinduPanchangEngine {
       snanDaanNote = snanDaanNote,
       vratNote = vratNote,
       grahanNote = grahanEvent?.summary,
+      isImportantGrahan = grahanEvent != null,
+      importantMuhuratNote = importantMuhuratNote,
+      isImportantLagna = isImportantLagna,
+      isImportantSnanDaan = isImportantSnanDaan,
+      importantVratNote = importantVratNote,
     )
   }
 

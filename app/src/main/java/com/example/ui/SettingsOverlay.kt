@@ -294,7 +294,7 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurface,
               )
               Text(
-                text = "Grahan, Ekadashi, Purnima, Amavasya, Pradosh, Sankashti & Sankranti",
+                text = "All daily timings & vrats (major events always shown)",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
