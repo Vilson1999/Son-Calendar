@@ -5,6 +5,7 @@ import com.example.R
 import com.example.model.CalendarSettings
 import com.example.model.HolidayCategory
 import com.example.model.IndiaRegion
+import com.example.model.IndiaState
 import com.example.model.IndianHoliday
 import com.example.model.PanchangDayInfo
 import java.time.LocalDate
@@ -267,11 +268,14 @@ class IndianHolidayRepository(private val context: Context) {
     return grouped
   }
 
-  fun getPanchangForMonth(yearMonth: YearMonth): Map<LocalDate, PanchangDayInfo> {
+  fun getPanchangForMonth(
+    yearMonth: YearMonth,
+    state: IndiaState = IndiaState.UTTAR_PRADESH,
+  ): Map<LocalDate, PanchangDayInfo> {
     val result = mutableMapOf<LocalDate, PanchangDayInfo>()
     for (day in 1..yearMonth.lengthOfMonth()) {
       val date = yearMonth.atDay(day)
-      result[date] = HinduPanchangEngine.computePanchang(date)
+      result[date] = HinduPanchangEngine.computePanchang(date, state)
     }
     return result
   }
@@ -302,7 +306,7 @@ class IndianHolidayRepository(private val context: Context) {
     combined.addAll(curatedForMonth)
 
     val curatedKeysForYear = curatedKeysByYear[yearMonth.year].orEmpty()
-    val computedForMonth = HinduPanchangEngine.computeMonthHolidays(yearMonth)
+    val computedForMonth = HinduPanchangEngine.computeMonthHolidays(yearMonth, settings.selectedState)
     computedForMonth.forEach { computed ->
       val key = canonicalFestivalKey(computed.title)
       if (key == null || key !in curatedKeysForYear) {

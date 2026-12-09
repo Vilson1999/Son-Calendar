@@ -77,6 +77,7 @@ import com.example.R
 import com.example.model.CalendarSettings
 import com.example.model.ColorIntensity
 import com.example.model.IndianHoliday
+import com.example.model.PanchangDayInfo
 import com.example.model.ThemePreference
 import com.example.ui.theme.categoryAccentColor
 import com.example.ui.theme.resolveDayColorStyle
@@ -178,6 +179,7 @@ fun CalendarScreen(
           CalendarDetailsAndHolidaysList(
             selectedDate = uiState.selectedDate,
             selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
+            selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
             monthHolidays = uiState.monthHolidays,
             isDark = isDark,
             onSelectDate = onSelectDate,
@@ -202,6 +204,7 @@ fun CalendarScreen(
           CalendarDetailsAndHolidaysList(
             selectedDate = uiState.selectedDate,
             selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
+            selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
             monthHolidays = uiState.monthHolidays,
             isDark = isDark,
             onSelectDate = onSelectDate,
@@ -638,6 +641,7 @@ private fun DayCell(
 private fun SelectedDayCard(
   selectedDate: LocalDate,
   holidays: List<IndianHoliday>,
+  panchang: PanchangDayInfo?,
   isDark: Boolean,
 ) {
   val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH) }
@@ -702,7 +706,69 @@ private fun SelectedDayCard(
           }
         }
       }
+
+      if (panchang != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+        Spacer(modifier = Modifier.height(8.dp))
+        Column(
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+          modifier = Modifier.fillMaxWidth().testTag("panchang_timings"),
+        ) {
+          PanchangTimingRow(
+            label = "Grahan",
+            value = panchang.grahanNote ?: "None",
+            highlight = panchang.grahanNote != null,
+          )
+          PanchangTimingRow(
+            label = "Muhurat",
+            value =
+              "Abhijit ${panchang.abhijitMuhurat} • Brahma ${panchang.brahmaMuhurat} • Rahu ${panchang.rahuKaal}",
+          )
+          PanchangTimingRow(
+            label = "Lagna",
+            value = "${panchang.udayaLagna} • ${panchang.lagnaMuhuratNote}",
+          )
+          PanchangTimingRow(
+            label = "Snan/Daan",
+            value = panchang.snanDaanNote,
+          )
+          PanchangTimingRow(
+            label = "Vrat",
+            value = panchang.vratNote,
+          )
+        }
+      }
     }
+  }
+}
+
+@Composable
+private fun PanchangTimingRow(
+  label: String,
+  value: String,
+  highlight: Boolean = false,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.Top,
+  ) {
+    Text(
+      text = "$label:",
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.Bold,
+      color = if (highlight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.width(66.dp),
+    )
+    Text(
+      text = value,
+      style = MaterialTheme.typography.bodySmall,
+      color =
+        if (highlight) MaterialTheme.colorScheme.error
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.weight(1f),
+    )
   }
 }
 
@@ -710,6 +776,7 @@ private fun SelectedDayCard(
 private fun CalendarDetailsAndHolidaysList(
   selectedDate: LocalDate,
   selectedDayHolidays: List<IndianHoliday>,
+  selectedPanchang: PanchangDayInfo?,
   monthHolidays: List<IndianHoliday>,
   isDark: Boolean,
   onSelectDate: (LocalDate) -> Unit,
@@ -724,6 +791,7 @@ private fun CalendarDetailsAndHolidaysList(
       SelectedDayCard(
         selectedDate = selectedDate,
         holidays = selectedDayHolidays,
+        panchang = selectedPanchang,
         isDark = isDark,
       )
     }

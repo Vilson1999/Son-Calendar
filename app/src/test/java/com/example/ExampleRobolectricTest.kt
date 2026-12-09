@@ -6,20 +6,22 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.HinduPanchangEngine
 import com.example.data.IndianHolidayRepository
 import com.example.model.CalendarSettings
 import com.example.model.HolidayCategory
-import com.example.model.IndiaRegion
+import com.example.model.IndiaState
 import com.example.ui.CalendarScreen
 import com.example.ui.CalendarUiState
 import com.example.ui.CalendarViewModel
+import com.example.ui.SettingsScreen
 import com.example.ui.theme.UtsavCalendarTheme
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,22 +45,42 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `repository loads national holidays, festivals, jayantis, regional, and panchang events`() {
+  fun `all 28 Indian states exist and holidays show from All India regardless of state`() {
+    assertEquals(28, IndiaState.entries.size)
+
     val context = ApplicationProvider.getApplicationContext<Context>()
     val repo = IndianHolidayRepository(context)
-    val allSettings = CalendarSettings()
+    val tnSettings = CalendarSettings(selectedState = IndiaState.TAMIL_NADU)
 
-    val jan2026 = repo.getHolidaysForMonth(YearMonth.of(2026, 1), allSettings)
+    val jan2026 = repo.getHolidaysForMonth(YearMonth.of(2026, 1), tnSettings)
     assertTrue(jan2026[LocalDate.of(2026, 1, 26)]?.any { it.category == HolidayCategory.NATIONAL } == true)
     assertTrue(jan2026[LocalDate.of(2026, 1, 14)]?.any { it.category == HolidayCategory.FESTIVAL } == true)
     assertTrue(jan2026[LocalDate.of(2026, 1, 12)]?.any { it.category == HolidayCategory.JAYANTI } == true)
-    assertTrue(jan2026[LocalDate.of(2026, 1, 13)]?.any { it.category == HolidayCategory.REGIONAL } == true)
+    // Both North India (Lohri on Jan 13) and South India (Mattu Pongal on Jan 15) show up
+    assertTrue(jan2026.containsKey(LocalDate.of(2026, 1, 13)))
+    assertTrue(jan2026.containsKey(LocalDate.of(2026, 1, 15)))
     assertTrue(jan2026.values.flatten().any { it.category == HolidayCategory.PANCHANG })
+  }
 
-    val southSettings = CalendarSettings(selectedRegion = IndiaRegion.SOUTH)
-    val janSouth = repo.getHolidaysForMonth(YearMonth.of(2026, 1), southSettings)
-    assertFalse(janSouth.containsKey(LocalDate.of(2026, 1, 13)))
-    assertTrue(janSouth.containsKey(LocalDate.of(2026, 1, 15)))
+  @Test
+  fun `panchang computes state-specific Muhurat, Lagna, Grahan, Snan-Daan, and Vrat`() {
+    val assamInfo =
+      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 8, 15), IndiaState.ASSAM)
+    val gujaratInfo =
+      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 8, 15), IndiaState.GUJARAT)
+
+    assertNotEquals(assamInfo.sunriseIst, gujaratInfo.sunriseIst)
+    assertTrue(assamInfo.brahmaMuhurat.isNotBlank())
+    assertTrue(assamInfo.abhijitMuhurat.isNotBlank())
+    assertTrue(assamInfo.rahuKaal.isNotBlank())
+    assertTrue(assamInfo.udayaLagna.isNotBlank())
+    assertTrue(assamInfo.snanDaanNote.isNotBlank())
+    assertTrue(assamInfo.vratNote.isNotBlank())
+
+    // March 3, 2026 is a Total Lunar Eclipse (Chandra Grahan)
+    val grahanDay =
+      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 3, 3), IndiaState.WEST_BENGAL)
+    assertTrue(grahanDay.grahanNote?.contains("Grahan") == true)
   }
 
   @Test
@@ -88,13 +110,41 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `calendar screen starts on sunday and opens month and year dropdowns`() {
+  fun `settings screen shows all 28 states in 3 columns and selects state`() {
+    var settings = CalendarSettings()
+
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        SettingsScreen(
+          settings = settings,
+          onUpdateSettings = { transform -> settings = transform(settings) },
+          onBack = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("states_3col_grid").assertIsDisplayed()
+    // Verify 3 columns in first row share the same top coordinate
+    val apTop = composeTestRule.onNodeWithTag("state_item_ap").fetchSemanticsNode().boundsInRoot.top
+    val arTop = composeTestRule.onNodeWithTag("state_item_ar").fetchSemanticsNode().boundsInRoot.top
+    val asTop = composeTestRule.onNodeWithTag("state_item_as").fetchSemanticsNode().boundsInRoot.top
+    assertEquals(apTop, arTop, 2f)
+    assertEquals(arTop, asTop, 2f)
+
+    // Scroll to West Bengal (28th state) and click it
+    composeTestRule.onNodeWithTag("state_item_wb").performScrollTo().performClick()
+    assertEquals(IndiaState.WEST_BENGAL, settings.selectedState)
+  }
+
+  @Test
+  fun `calendar screen starts on sunday and shows panchang area details`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val repo = IndianHolidayRepository(context)
     // August 2026 starts on Saturday and spans 6 weeks (Aug 1 and Aug 31 must both be visible)
     val ym = YearMonth.of(2026, 8)
-    val holidaysMap = repo.getHolidaysForMonth(ym, CalendarSettings())
-    val panchangMap = repo.getPanchangForMonth(ym)
+    val settings = CalendarSettings(selectedState = IndiaState.MAHARASHTRA)
+    val holidaysMap = repo.getHolidaysForMonth(ym, settings)
+    val panchangMap = repo.getPanchangForMonth(ym, settings.selectedState)
 
     composeTestRule.setContent {
       UtsavCalendarTheme {
@@ -107,6 +157,7 @@ class ExampleRobolectricTest {
               holidaysByDate = holidaysMap,
               panchangByDate = panchangMap,
               monthHolidays = holidaysMap.values.flatten(),
+              settings = settings,
               isInitialized = true,
             ),
           selectableYears = (1980..2050).toList(),
@@ -133,6 +184,8 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("day_cell_2026-08-31").assertIsDisplayed()
     composeTestRule.onNodeWithTag("month_holidays_list").assertIsDisplayed()
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("panchang_timings").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("selected_state_pill").assertDoesNotExist()
     composeTestRule.onNodeWithText("VS 2083", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithText("August").assertIsDisplayed()
     composeTestRule.onNodeWithText("2026").assertIsDisplayed()

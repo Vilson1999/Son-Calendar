@@ -71,7 +71,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
       val (holidaysMap, panchangMap) =
         withContext(Dispatchers.Default) {
           holidayRepository.getHolidaysForMonth(initialYm, savedSettings) to
-            holidayRepository.getPanchangForMonth(initialYm)
+            holidayRepository.getPanchangForMonth(initialYm, savedSettings.selectedState)
         }
 
       _uiState.value =
@@ -136,14 +136,16 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     val updatedSettings = transform(_uiState.value.settings)
     val ym = _uiState.value.currentYearMonth
     viewModelScope.launch {
-      val updatedMap =
+      val (updatedMap, updatedPanchang) =
         withContext(Dispatchers.Default) {
-          holidayRepository.getHolidaysForMonth(ym, updatedSettings)
+          holidayRepository.getHolidaysForMonth(ym, updatedSettings) to
+            holidayRepository.getPanchangForMonth(ym, updatedSettings.selectedState)
         }
       _uiState.update {
         it.copy(
           settings = updatedSettings,
           holidaysByDate = updatedMap,
+          panchangByDate = updatedPanchang,
           monthHolidays = flattenSorted(updatedMap),
         )
       }
@@ -182,7 +184,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
       val (holidaysMap, panchangMap) =
         withContext(Dispatchers.Default) {
           holidayRepository.getHolidaysForMonth(clampedYm, state.settings) to
-            holidayRepository.getPanchangForMonth(clampedYm)
+            holidayRepository.getPanchangForMonth(clampedYm, state.settings.selectedState)
         }
       _uiState.update {
         it.copy(

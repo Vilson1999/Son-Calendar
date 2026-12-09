@@ -2,26 +2,38 @@ package com.example.data
 
 import com.example.model.HolidayCategory
 import com.example.model.IndiaRegion
+import com.example.model.IndiaState
 import com.example.model.IndianHoliday
+import com.example.model.LunarSystem
 import com.example.model.PanchangDayInfo
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.chrono.HijrahChronology
 import java.time.temporal.ChronoField
+import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.tan
 
 /**
  * Pure offline astronomical Hindu Panchang and Pan-India festival engine (1980–2050).
- * Uses Jean Meeus solar/lunar orbital terms with Lahiri Chitrapaksha Ayanamsa.
+ * Uses Jean Meeus solar/lunar orbital terms with Lahiri Chitrapaksha Ayanamsa and
+ * state-specific coordinates for Sunrise, Sunset, Muhurat, Lagna, Grahan, Snan/Daan, and Vrat.
  */
 object HinduPanchangEngine {
 
   private const val DEG_TO_RAD = PI / 180.0
+  private const val RAD_TO_DEG = 180.0 / PI
   private const val SYNODIC_MONTH = 29.530588853
+  private const val OBLIQUITY_RAD = 23.4392911 * DEG_TO_RAD
 
   private val MASA_NAMES =
     listOf(
@@ -170,6 +182,9 @@ object HinduPanchangEngine {
       "Vijaya Ekadashi",
     )
 
+  private val SHUBH_VIVAH_NAKSHATRAS = setOf(4, 5, 10, 12, 13, 15, 17, 19, 21, 22, 23, 26, 27)
+  private val RIKTA_TITHIS = setOf(4, 9, 14, 19, 24, 29)
+
   private data class LunarSnapshot(
     val tithi: Int, // 1..30
     val nakshatra: Int, // 1..27
@@ -182,9 +197,27 @@ object HinduPanchangEngine {
     val isAdhikaMasa: Boolean,
   )
 
-  fun computePanchang(date: LocalDate): PanchangDayInfo {
-    val jdSunrise = julianDayIst(date, 6.0)
+  private data class GrahanEvent(
+    val date: LocalDate,
+    val isSolar: Boolean,
+    val title: String,
+    val isVisibleInState: Boolean,
+    val peakIstFormatted: String,
+    val summary: String,
+  )
+
+  fun computePanchang(
+    date: LocalDate,
+    state: IndiaState = IndiaState.UTTAR_PRADESH,
+  ): PanchangDayInfo {
+    val (sunriseHours, sunsetHours) = computeSunriseSunsetIst(date, state.latitude, state.longitude)
+    val jdSunrise = julianDayIst(date, sunriseHours)
     val snap = snapshotAt(jdSunrise)
+    val prevSunSnap = snapshotAt(julianDayIst(date.minusDays(1), sunriseHours))
+    val pradoshSnap = snapshotAt(julianDayIst(date, sunsetHours + 0.5))
+    val moonriseSnap = snapshotAt(julianDayIst(date, 20.5))
+    val nishitaSnap = snapshotAt(julianDayIst(date, 23.75))
+
     val isShukla = snap.tithi <= 15
     val paksha = if (isShukla) "Shukla" else "Krishna"
     val tithiName =
@@ -206,7 +239,14 @@ object HinduPanchangEngine {
         else -> MOVABLE_KARANAS[(snap.karanaIndex - 2) % 7]
       }
 
-    val masaBase = MASA_NAMES[snap.amantaMasaIndex]
+    val isPurnimanta = state.lunarSystem == LunarSystem.PURNIMANTA
+    val displayMasaIndex =
+      if (isPurnimanta && snap.tithi > 15 && !snap.isAdhikaMasa) {
+        (snap.amantaMasaIndex + 1) % 12
+      } else {
+        snap.amantaMasaIndex
+      }
+    val masaBase = MASA_NAMES[displayMasaIndex]
     val masaName = if (snap.isAdhikaMasa) "Adhika $masaBase" else masaBase
 
     // Vikram Samvat starts in Chaitra Shukla 1 (March-April); Shaka Samvat is 135 years behind Vikram
@@ -215,6 +255,153 @@ object HinduPanchangEngine {
         (date.monthValue <= 4 && snap.amantaMasaIndex >= 10)
     val vikramSamvat = if (beforeChaitra) date.year + 56 else date.year + 57
     val shakaSamvat = vikramSamvat - 135
+
+    // Sunrise/Sunset, Brahma Muhurat, Abhijit Muhurat, Rahu Kaal
+    val dayDuration = (sunsetHours - sunriseHours).coerceAtLeast(8.0)
+    val solarNoon = (sunriseHours + sunsetHours) / 2.0
+    val abhijitHalf = (dayDuration / 15.0) / 2.0 // ~1 Muhurta (1/15th of daytime)
+    val brahmaStart = sunriseHours - 1.6 // 96 mins before sunrise
+    val brahmaEnd = sunriseHours - 0.8 // 48 mins before sunrise
+
+    val rahuSegmentIndex =
+      when (date.dayOfWeek) {
+        DayOfWeek.MONDAY -> 1
+        DayOfWeek.SATURDAY -> 2
+        DayOfWeek.FRIDAY -> 3
+        DayOfWeek.WEDNESDAY -> 4
+        DayOfWeek.THURSDAY -> 5
+        DayOfWeek.TUESDAY -> 6
+        DayOfWeek.SUNDAY -> 7
+      }
+    val segmentLength = dayDuration / 8.0
+    val rahuStart = sunriseHours + rahuSegmentIndex * segmentLength
+    val rahuEnd = rahuStart + segmentLength
+
+    // Udaya Lagna at Sunrise + transition end time for selected state
+    val udayaLagnaRashi = computeSiderealLagnaRashi(jdSunrise, state.latitude, state.longitude)
+    val lagnaEndHours =
+      findLagnaEndHoursIst(date, sunriseHours, udayaLagnaRashi, state.latitude, state.longitude)
+    val udayaLagna =
+      "${RASHI_NAMES[udayaLagnaRashi]} Lagna (${formatIstTime(sunriseHours)}–${formatIstTime(lagnaEndHours)})"
+
+    // Grahan check for this date & state
+    val grahanEvent = findGrahanOnDate(date, state)
+
+    // Lagna / Vivah & Shubh Muhurat evaluation
+    val isKharmas = snap.sunRashi == 8 || snap.sunRashi == 11
+    val isChaturmas =
+      !snap.isAdhikaMasa &&
+        ((snap.amantaMasaIndex == 3 && snap.tithi >= 11) ||
+          snap.amantaMasaIndex in 4..6 ||
+          (snap.amantaMasaIndex == 7 && snap.tithi <= 11))
+    val isBhadra = karanaName == "Vishti"
+    val isRikta = snap.tithi in RIKTA_TITHIS
+    val isShubhNakshatra = snap.nakshatra in SHUBH_VIVAH_NAKSHATRAS
+    val lagnaMuhuratNote =
+      when {
+        grahanEvent != null && grahanEvent.isVisibleInState -> "Grahan Sutak"
+        snap.isAdhikaMasa -> "Malmas (Adhika)"
+        isKharmas -> "Kharmas"
+        isChaturmas -> "Chaturmas"
+        snap.tithi == 30 -> "Amavasya"
+        isBhadra || isRikta -> "Madhyam (${tithiName})"
+        isShubhNakshatra && date.dayOfWeek != DayOfWeek.TUESDAY ->
+          "Shubh (${NAKSHATRA_NAMES[(snap.nakshatra - 1).coerceIn(0, 26)]})"
+        else -> "Madhyam Shubh"
+      }
+
+    // Snan / Daan timings for selected state
+    val isSankranti = snap.sunRashi != prevSunSnap.sunRashi
+    val arunodayaStart = formatIstTime(sunriseHours - 0.8)
+    val sangavaEnd = formatIstTime(sunriseHours + 1.6)
+    val middayTime = formatIstTime(solarNoon)
+    val snanDaanNote =
+      when {
+        grahanEvent != null && grahanEvent.isVisibleInState ->
+          "${grahanEvent.peakIstFormatted}–${formatIstTime(sunsetHours)} • Moksha Snan & Daan (${state.sacredRiver})"
+        isSankranti && snap.sunRashi == 9 ->
+          "$arunodayaStart–$middayTime • Makar Sankranti Snan & Daan (${state.sacredRiver})"
+        isSankranti ->
+          "$arunodayaStart–$middayTime • ${RASHI_NAMES[snap.sunRashi]} Sankranti Snan & Daan"
+        snap.tithi == 15 ->
+          "$arunodayaStart–$middayTime • $masaBase Purnima Snan & Daan (${state.sacredRiver})"
+        snap.tithi == 30 ->
+          "$arunodayaStart–$middayTime • $masaBase Amavasya Snan & Daan (${state.sacredRiver})"
+        snap.tithi == 11 || snap.tithi == 26 ->
+          "$arunodayaStart–$sangavaEnd • Ekadashi Snan & Daan"
+        !snap.isAdhikaMasa && snap.amantaMasaIndex == 1 && snap.tithi == 3 ->
+          "$arunodayaStart–$middayTime • Akshaya Tritiya Snan & Daan"
+        !snap.isAdhikaMasa && snap.amantaMasaIndex == 2 && snap.tithi == 10 ->
+          "$arunodayaStart–$middayTime • Ganga Dussehra Snan & Daan (${state.sacredRiver})"
+        else ->
+          "$arunodayaStart–$sangavaEnd • Pratah Snan & Daan (${state.sacredRiver})"
+      }
+
+    // Vrat evaluation + timings for selected state
+    val sunriseStr = formatIstTime(sunriseHours)
+    val sunsetStr = formatIstTime(sunsetHours)
+    val pradoshEndStr = formatIstTime(sunsetHours + 2.4)
+    val vratSignals = mutableListOf<String>()
+    if ((snap.tithi == 11 || snap.tithi == 26) && prevSunSnap.tithi != snap.tithi) {
+      val ekTitle =
+        if (snap.isAdhikaMasa) {
+          if (snap.tithi == 11) "Padmini Ekadashi" else "Parama Ekadashi"
+        } else {
+          if (snap.tithi == 11) SHUKLA_EKADASHI_NAMES[snap.amantaMasaIndex]
+          else KRISHNA_EKADASHI_NAMES[snap.amantaMasaIndex]
+        }
+      vratSignals.add("$ekTitle ($sunriseStr onwards)")
+    }
+    if ((pradoshSnap.tithi == 13 || pradoshSnap.tithi == 28)) {
+      val pradoshTitle =
+        when (date.dayOfWeek) {
+          DayOfWeek.MONDAY -> "Soma Pradosh"
+          DayOfWeek.TUESDAY -> "Bhauma Pradosh"
+          DayOfWeek.SATURDAY -> "Shani Pradosh"
+          else -> "Pradosh Vrat"
+        }
+      vratSignals.add("$pradoshTitle ($sunsetStr–$pradoshEndStr)")
+    }
+    if (moonriseSnap.tithi == 19) {
+      val sankashtiTitle =
+        if (date.dayOfWeek == DayOfWeek.TUESDAY) "Angarki Sankashti"
+        else "Sankashti Chaturthi"
+      vratSignals.add("$sankashtiTitle ($sunriseStr–20:30)")
+    } else if (snap.tithi == 4) {
+      vratSignals.add("Vinayaka Chaturthi ($sunriseStr–$middayTime)")
+    }
+    if (nishitaSnap.tithi == 29) {
+      val shivTitle =
+        if (!snap.isAdhikaMasa && snap.amantaMasaIndex == 10) "Maha Shivaratri"
+        else "Masik Shivaratri"
+      vratSignals.add("$shivTitle ($sunriseStr–23:45)")
+    }
+    if (snap.tithi == 15) vratSignals.add("Purnima Vrat ($sunriseStr–$sunsetStr)")
+    if (snap.tithi == 30) vratSignals.add("Amavasya Vrat ($sunriseStr–$sunsetStr)")
+
+    val weekdayVrat =
+      when (date.dayOfWeek) {
+        DayOfWeek.MONDAY -> "Somvar Vrat ($sunriseStr–$sunsetStr)"
+        DayOfWeek.TUESDAY -> "Mangalvar Vrat ($sunriseStr–$sunsetStr)"
+        DayOfWeek.WEDNESDAY -> "Budhvar Vrat ($sunriseStr–$sunsetStr)"
+        DayOfWeek.THURSDAY -> "Guruvar Vrat ($sunriseStr–$sunsetStr)"
+        DayOfWeek.FRIDAY -> "Shukravar Vrat ($sunriseStr–$sunsetStr)"
+        DayOfWeek.SATURDAY -> "Shanivar Vrat ($sunriseStr–$sunsetStr)"
+        DayOfWeek.SUNDAY -> "Ravivar Vrat ($sunriseStr–$sunsetStr)"
+      }
+    val vratNote =
+      if (vratSignals.isNotEmpty()) {
+        "${vratSignals.distinct().joinToString(" • ")} • $weekdayVrat"
+      } else {
+        weekdayVrat
+      }
+
+    val abhijitLabel =
+      if (date.dayOfWeek == DayOfWeek.WEDNESDAY) {
+        "${formatIstTime(solarNoon - abhijitHalf)}–${formatIstTime(solarNoon + abhijitHalf)} (Wed)"
+      } else {
+        "${formatIstTime(solarNoon - abhijitHalf)}–${formatIstTime(solarNoon + abhijitHalf)}"
+      }
 
     return PanchangDayInfo(
       tithiName = tithiName,
@@ -228,10 +415,25 @@ object HinduPanchangEngine {
       vikramSamvat = vikramSamvat,
       shakaSamvat = shakaSamvat,
       rashiName = RASHI_NAMES[snap.sunRashi.coerceIn(0, 11)],
+      state = state,
+      lunarSystemLabel = state.lunarSystem.label,
+      sunriseIst = sunriseStr,
+      sunsetIst = sunsetStr,
+      brahmaMuhurat = "${formatIstTime(brahmaStart)}–${formatIstTime(brahmaEnd)}",
+      abhijitMuhurat = abhijitLabel,
+      rahuKaal = "${formatIstTime(rahuStart)}–${formatIstTime(rahuEnd)}",
+      udayaLagna = udayaLagna,
+      lagnaMuhuratNote = lagnaMuhuratNote,
+      snanDaanNote = snanDaanNote,
+      vratNote = vratNote,
+      grahanNote = grahanEvent?.summary,
     )
   }
 
-  fun computeMonthHolidays(yearMonth: YearMonth): List<IndianHoliday> {
+  fun computeMonthHolidays(
+    yearMonth: YearMonth,
+    state: IndiaState = IndiaState.UTTAR_PRADESH,
+  ): List<IndianHoliday> {
     val results = mutableListOf<IndianHoliday>()
     val totalDays = yearMonth.lengthOfMonth()
 
@@ -260,11 +462,27 @@ object HinduPanchangEngine {
       val masa = sunrise.amantaMasaIndex
       val isAdhika = sunrise.isAdhikaMasa
 
+      // 0. Grahan (Solar & Lunar Eclipses) for selected State
+      findGrahanOnDate(date, state)?.let { grahan ->
+        val visLabel =
+          if (grahan.isVisibleInState) "Visible in ${state.displayName}"
+          else "Not visible in ${state.displayName}"
+        results.add(
+          IndianHoliday(
+            date = date,
+            title = grahan.title,
+            category = HolidayCategory.PANCHANG,
+            region = IndiaRegion.ALL_INDIA,
+            stateTag = "${state.code} Grahan • $visLabel",
+            summary = grahan.summary,
+          )
+        )
+      }
+
       // 1. Solar Sankranti Festivals
       if (sunrise.sunRashi != prevSunRashi) {
         val rashiName = RASHI_NAMES[sunrise.sunRashi]
         if (sunrise.sunRashi == 9) {
-          // Makara Sankranti
           results.add(
             IndianHoliday(
               date = date,
@@ -272,11 +490,10 @@ object HinduPanchangEngine {
               category = HolidayCategory.FESTIVAL,
               region = IndiaRegion.ALL_INDIA,
               stateTag = "Pan-India & Tamil Nadu",
-              summary = "Sun enters Makara Rashi (Uttarayan & harvest festival)",
+              summary = "Sun enters Makara Rashi (Uttarayan & Snan-Daan festival)",
             )
           )
         } else if (sunrise.sunRashi == 0) {
-          // Mesha Sankranti
           results.add(
             IndianHoliday(
               date = date,
@@ -291,11 +508,11 @@ object HinduPanchangEngine {
           results.add(
             IndianHoliday(
               date = date,
-              title = "$rashiName Sankranti",
+              title = "$rashiName Sankranti (Snan-Daan)",
               category = HolidayCategory.PANCHANG,
               region = IndiaRegion.ALL_INDIA,
-              stateTag = "Solar Panchang",
-              summary = "Sun transits into $rashiName Rashi",
+              stateTag = "Solar Panchang • Snan/Daan",
+              summary = "Sun transits into $rashiName Rashi • Punya Kaal Snan & Daan",
             )
           )
         }
@@ -627,7 +844,6 @@ object HinduPanchangEngine {
             )
           )
         }
-        // Karwa Chauth: Purnimanta Kartik Krishna 4 = Amanta Ashwin (6) Krishna 4 at Moonrise
         if (
           masa == 6 &&
             moonrise.tithi == 19 &&
@@ -644,7 +860,6 @@ object HinduPanchangEngine {
             )
           )
         }
-        // Dhanteras: Amanta Ashwin (6) Krishna 13 at Pradosh
         if (
           masa == 6 &&
             pradosh.tithi == 28 &&
@@ -661,7 +876,6 @@ object HinduPanchangEngine {
             )
           )
         }
-        // Naraka Chaturdashi: Amanta Ashwin (6) Krishna 14 at Sunrise
         if (masa == 6 && sunrise.tithi == 29 && prevSunriseTithi != 29) {
           results.add(
             IndianHoliday(
@@ -674,7 +888,6 @@ object HinduPanchangEngine {
             )
           )
         }
-        // Diwali: Amanta Ashwin (6) Amavasya (30) at Pradosh
         if (
           masa == 6 &&
             pradosh.tithi == 30 &&
@@ -781,7 +994,6 @@ object HinduPanchangEngine {
             )
           )
         }
-        // Maha Shivaratri: Amanta Magha (10) Krishna 14 at Nishita (23:45)
         if (
           masa == 10 &&
             nishita.tithi == 29 &&
@@ -830,8 +1042,15 @@ object HinduPanchangEngine {
         }
       }
 
-      // 3. Panchang Daily Vrats & Lunar Observances (all 12 months + Adhika Masa)
-      val masaLabel = MASA_NAMES[masa]
+      // 3. Panchang Daily Vrats & Snan/Daan Observances (adjusted to selected state's Masa system)
+      val displayMasaIdx =
+        if (state.lunarSystem == LunarSystem.PURNIMANTA && sunrise.tithi > 15 && !isAdhika) {
+          (masa + 1) % 12
+        } else {
+          masa
+        }
+      val masaLabel = MASA_NAMES[displayMasaIdx]
+
       // Ekadashi
       if ((sunrise.tithi == 11 || sunrise.tithi == 26) && prevSunriseTithi != sunrise.tithi) {
         val ekadashiTitle =
@@ -848,7 +1067,7 @@ object HinduPanchangEngine {
             category = HolidayCategory.PANCHANG,
             region = IndiaRegion.ALL_INDIA,
             stateTag = "$masaLabel $pakshaLabel Ekadashi",
-            summary = "Sacred Ekadashi Vrat dedicated to Lord Vishnu",
+            summary = "Sacred Ekadashi Vrat & Daan dedicated to Lord Vishnu",
           )
         )
       }
@@ -866,14 +1085,21 @@ object HinduPanchangEngine {
             else -> "Pradosh Vrat"
           }
         val pakshaLabel = if (pradosh.tithi == 13) "Shukla" else "Krishna"
+        val pradoshMasaIdx =
+          if (state.lunarSystem == LunarSystem.PURNIMANTA && pradosh.tithi > 15 && !pradosh.isAdhikaMasa) {
+            (pradosh.amantaMasaIndex + 1) % 12
+          } else {
+            pradosh.amantaMasaIndex
+          }
+        val pradoshMasaLabel = MASA_NAMES[pradoshMasaIdx]
         results.add(
           IndianHoliday(
             date = date,
             title = prefix,
             category = HolidayCategory.PANCHANG,
             region = IndiaRegion.ALL_INDIA,
-            stateTag = "$masaLabel $pakshaLabel Trayodashi",
-            summary = "Evening Shiva-Parvati observance during Pradosh Kaal",
+            stateTag = "$pradoshMasaLabel $pakshaLabel Trayodashi",
+            summary = "Evening Shiva-Parvati Vrat during Pradosh Kaal",
           )
         )
       }
@@ -893,33 +1119,33 @@ object HinduPanchangEngine {
             category = HolidayCategory.PANCHANG,
             region = IndiaRegion.ALL_INDIA,
             stateTag = "Panchang Vrat • Moonrise",
-            summary = "Monthly Ganesha fasting observance concluding at moonrise",
+            summary = "Monthly Ganesha Vrat concluding at moonrise",
           )
         )
       }
 
-      // Purnima (Full Moon)
+      // Purnima (Full Moon Snan & Daan)
       if (sunrise.tithi == 15 && prevSunriseTithi != 15) {
         results.add(
           IndianHoliday(
             date = date,
-            title = "$masaLabel Purnima",
+            title = "${MASA_NAMES[masa]} Purnima (Snan-Daan)",
             category = HolidayCategory.PANCHANG,
             region = IndiaRegion.ALL_INDIA,
             stateTag = "Full Moon • Satyanarayan Vrat",
-            summary = "Full moon day in $masaLabel Masa",
+            summary = "Full moon Snan & Daan in ${MASA_NAMES[masa]} Masa (${state.sacredRiver})",
           )
         )
       }
 
-      // Amavasya (New Moon)
+      // Amavasya (New Moon Snan & Pitru Daan)
       if (sunrise.tithi == 30 && prevSunriseTithi != 30) {
         val amavasyaTitle =
           when {
-            date.dayOfWeek == DayOfWeek.MONDAY -> "Somvati Amavasya"
-            date.dayOfWeek == DayOfWeek.SATURDAY -> "Shani Amavasya"
-            masa == 10 && !isAdhika -> "Mauni Amavasya"
-            else -> "$masaLabel Amavasya"
+            date.dayOfWeek == DayOfWeek.MONDAY -> "Somvati Amavasya (Snan-Daan)"
+            date.dayOfWeek == DayOfWeek.SATURDAY -> "Shani Amavasya (Snan-Daan)"
+            masa == 10 && !isAdhika -> "Mauni Amavasya (Snan-Daan)"
+            else -> "$masaLabel Amavasya (Snan-Daan)"
           }
         results.add(
           IndianHoliday(
@@ -928,7 +1154,7 @@ object HinduPanchangEngine {
             category = HolidayCategory.PANCHANG,
             region = IndiaRegion.ALL_INDIA,
             stateTag = "New Moon • Pitru Tarpan",
-            summary = "Amavasya observance for sacred baths and ancestral remembrance",
+            summary = "Amavasya Snan & Daan (${state.sacredRiver}) and ancestral remembrance",
           )
         )
       }
@@ -1020,6 +1246,202 @@ object HinduPanchangEngine {
     return results
   }
 
+  private fun findGrahanOnDate(date: LocalDate, state: IndiaState): GrahanEvent? {
+    val jdStartIst = julianDayIst(date, 0.0)
+    val jdEndIst = jdStartIst + 1.0
+    val midSnap = snapshotAt(jdStartIst + 0.5)
+
+    // Check only near Amavasya (tithi 29, 30, 1) or Purnima (tithi 14, 15, 16)
+    if (midSnap.tithi in listOf(29, 30, 1)) {
+      val jdNewMoon = findNearestSyzygy(jdStartIst + 0.5, targetElongationDeg = 0.0)
+      if (jdNewMoon in jdStartIst..jdEndIst) {
+        val nodeDist = moonNodeDistanceDeg(jdNewMoon)
+        if (nodeDist <= 16.5) {
+          val istHour = (jdNewMoon - jdStartIst) * 24.0
+          val peakTime = formatIstTime(istHour)
+          val sunAltAtPeak = solarAltitudeDeg(jdNewMoon, state.latitude, state.longitude)
+          val sunAltBefore = solarAltitudeDeg(jdNewMoon - 1.2 / 24.0, state.latitude, state.longitude)
+          val sunAltAfter = solarAltitudeDeg(jdNewMoon + 1.2 / 24.0, state.latitude, state.longitude)
+          val daytimeInState = maxOf(sunAltAtPeak, sunAltBefore, sunAltAfter) > 2.0
+          val moonLatDeg = 5.145 * sin(moonArgumentOfLatitudeDeg(jdNewMoon) * DEG_TO_RAD)
+          val sunDeclDeg = solarDeclinationDeg(jdNewMoon)
+          val shadowApproxLat = sunDeclDeg + moonLatDeg * 55.0
+          val inLatitudeBand = abs(shadowApproxLat - state.latitude) < 42.0
+          val visible = daytimeInState && inLatitudeBand
+          val title = "Surya Grahan (Solar Eclipse)"
+          val sutakStart = formatIstTime(istHour - 12.0)
+          val summary =
+            if (visible) {
+              "Surya Grahan • $peakTime IST (Sutak $sutakStart–$peakTime)"
+            } else {
+              "Surya Grahan • $peakTime IST (Not visible)"
+            }
+          return GrahanEvent(
+            date = date,
+            isSolar = true,
+            title = title,
+            isVisibleInState = visible,
+            peakIstFormatted = peakTime,
+            summary = summary,
+          )
+        }
+      }
+    }
+
+    if (midSnap.tithi in 14..16) {
+      val jdFullMoon = findNearestSyzygy(jdStartIst + 0.5, targetElongationDeg = 180.0)
+      if (jdFullMoon in jdStartIst..jdEndIst) {
+        val nodeDist = moonNodeDistanceDeg(jdFullMoon)
+        if (nodeDist <= 12.2) {
+          val istHour = (jdFullMoon - jdStartIst) * 24.0
+          val peakTime = formatIstTime(istHour)
+          // Lunar eclipse is visible when the Sun is below the horizon (nighttime/twilight) at the state
+          val sunAltAtPeak = solarAltitudeDeg(jdFullMoon, state.latitude, state.longitude)
+          val sunAltStart = solarAltitudeDeg(jdFullMoon - 1.5 / 24.0, state.latitude, state.longitude)
+          val sunAltEnd = solarAltitudeDeg(jdFullMoon + 1.5 / 24.0, state.latitude, state.longitude)
+          val visible = minOf(sunAltAtPeak, sunAltStart, sunAltEnd) < 2.0
+          val isUmbral = nodeDist <= 10.6
+          val title =
+            if (isUmbral) "Chandra Grahan (Lunar Eclipse)" else "Upachhaya Chandra Grahan"
+          val sutakStart = formatIstTime(istHour - 9.0)
+          val summary =
+            if (visible && isUmbral) {
+              "Chandra Grahan • $peakTime IST (Sutak $sutakStart–$peakTime)"
+            } else if (visible) {
+              "Upachhaya Chandra Grahan • $peakTime IST"
+            } else {
+              "Chandra Grahan • $peakTime IST (Not visible)"
+            }
+          return GrahanEvent(
+            date = date,
+            isSolar = false,
+            title = title,
+            isVisibleInState = visible,
+            peakIstFormatted = peakTime,
+            summary = summary,
+          )
+        }
+      }
+    }
+
+    return null
+  }
+
+  private fun computeSunriseSunsetIst(
+    date: LocalDate,
+    latitudeDeg: Double,
+    longitudeDeg: Double,
+  ): Pair<Double, Double> {
+    val jdNoon = julianDayIst(date, 12.0)
+    val t = (jdNoon - 2451545.0) / 36525.0
+    val meanSunLon = normalize360(280.46646 + 36000.76983 * t + 0.0003032 * t * t)
+    val sunTrop = sunTropicalLongitude(jdNoon)
+    val sunRad = sunTrop * DEG_TO_RAD
+
+    val sinDecl = sin(OBLIQUITY_RAD) * sin(sunRad)
+    val declRad = asin(sinDecl.coerceIn(-1.0, 1.0))
+    val raDeg =
+      normalize360(atan2(cos(OBLIQUITY_RAD) * sin(sunRad), cos(sunRad)) * RAD_TO_DEG)
+
+    var lonDiff = meanSunLon - raDeg
+    if (lonDiff > 180.0) lonDiff -= 360.0
+    if (lonDiff < -180.0) lonDiff += 360.0
+    val equationOfTimeMinutes = 4.0 * lonDiff
+
+    // IST reference meridian is 82.5° East
+    val solarNoonIst = 12.0 + (82.5 - longitudeDeg) / 15.0 - equationOfTimeMinutes / 60.0
+
+    val latRad = latitudeDeg * DEG_TO_RAD
+    val zenithRad = 90.833 * DEG_TO_RAD
+    val cosH0 =
+      ((cos(zenithRad) - sin(latRad) * sin(declRad)) / (cos(latRad) * cos(declRad)))
+        .coerceIn(-0.99, 0.99)
+    val halfDayHours = acos(cosH0) * RAD_TO_DEG / 15.0
+
+    return (solarNoonIst - halfDayHours) to (solarNoonIst + halfDayHours)
+  }
+
+  private fun computeSiderealLagnaRashi(
+    jd: Double,
+    latitudeDeg: Double,
+    longitudeDeg: Double,
+  ): Int {
+    val t = (jd - 2451545.0) / 36525.0
+    val d = jd - 2451545.0
+    val gmst = normalize360(280.46061837 + 360.98564736629 * d + 0.000387933 * t * t)
+    val lstRad = normalize360(gmst + longitudeDeg) * DEG_TO_RAD
+    val latRad = latitudeDeg * DEG_TO_RAD
+    val y = cos(lstRad)
+    val x = -(sin(lstRad) * cos(OBLIQUITY_RAD) + tan(latRad) * sin(OBLIQUITY_RAD))
+    val ascTrop = normalize360(atan2(y, x) * RAD_TO_DEG)
+    val ascSid = normalize360(ascTrop - lahiriAyanamsa(jd))
+    return floor(ascSid / 30.0).toInt().coerceIn(0, 11)
+  }
+
+  private fun findLagnaEndHoursIst(
+    date: LocalDate,
+    sunriseHours: Double,
+    sunriseRashi: Int,
+    latitudeDeg: Double,
+    longitudeDeg: Double,
+  ): Double {
+    var h = sunriseHours
+    val maxH = sunriseHours + 3.2
+    while (h < maxH) {
+      h += 0.1 // 6-minute steps
+      val rashi = computeSiderealLagnaRashi(julianDayIst(date, h), latitudeDeg, longitudeDeg)
+      if (rashi != sunriseRashi) {
+        return h
+      }
+    }
+    return sunriseHours + 2.0
+  }
+
+  private fun solarDeclinationDeg(jd: Double): Double {
+    val sunRad = sunTropicalLongitude(jd) * DEG_TO_RAD
+    return asin((sin(OBLIQUITY_RAD) * sin(sunRad)).coerceIn(-1.0, 1.0)) * RAD_TO_DEG
+  }
+
+  private fun solarAltitudeDeg(jd: Double, latitudeDeg: Double, longitudeDeg: Double): Double {
+    val t = (jd - 2451545.0) / 36525.0
+    val d = jd - 2451545.0
+    val gmst = normalize360(280.46061837 + 360.98564736629 * d + 0.000387933 * t * t)
+    val lstDeg = normalize360(gmst + longitudeDeg)
+
+    val sunRad = sunTropicalLongitude(jd) * DEG_TO_RAD
+    val declRad = asin((sin(OBLIQUITY_RAD) * sin(sunRad)).coerceIn(-1.0, 1.0))
+    val raDeg =
+      normalize360(atan2(cos(OBLIQUITY_RAD) * sin(sunRad), cos(sunRad)) * RAD_TO_DEG)
+
+    val hourAngleRad = (lstDeg - raDeg) * DEG_TO_RAD
+    val latRad = latitudeDeg * DEG_TO_RAD
+    val sinAlt =
+      sin(latRad) * sin(declRad) + cos(latRad) * cos(declRad) * cos(hourAngleRad)
+    return asin(sinAlt.coerceIn(-1.0, 1.0)) * RAD_TO_DEG
+  }
+
+  private fun moonArgumentOfLatitudeDeg(jd: Double): Double {
+    val t = (jd - 2451545.0) / 36525.0
+    val t2 = t * t
+    val t3 = t2 * t
+    val omega = normalize360(125.04452 - 1934.136261 * t + 0.0020708 * t2 + t3 / 450000.0)
+    return normalize360(moonTropicalLongitude(jd) - omega)
+  }
+
+  private fun moonNodeDistanceDeg(jd: Double): Double {
+    val arg = moonArgumentOfLatitudeDeg(jd) % 180.0
+    return minOf(arg, 180.0 - arg)
+  }
+
+  private fun formatIstTime(hours: Double): String {
+    val wrapped = ((hours % 24.0) + 24.0) % 24.0
+    var totalMinutes = (wrapped * 60.0).roundToInt()
+    if (totalMinutes >= 24 * 60) totalMinutes -= 24 * 60
+    val hh = totalMinutes / 60
+    val mm = totalMinutes % 60
+    return String.format(Locale.ENGLISH, "%02d:%02d", hh, mm)
+  }
+
   private fun hadTithiAtHour(
     date: LocalDate,
     istHour: Double,
@@ -1099,10 +1521,17 @@ object HinduPanchangEngine {
     )
   }
 
-  private fun findNearestNewMoon(approxJd: Double): Double {
+  private fun findNearestNewMoon(approxJd: Double): Double =
+    findNearestSyzygy(approxJd, targetElongationDeg = 0.0)
+
+  private fun findNearestSyzygy(approxJd: Double, targetElongationDeg: Double): Double {
     var jd = approxJd
-    repeat(3) {
-      val diff = signedAngleDiff(moonTropicalLongitude(jd), sunTropicalLongitude(jd))
+    repeat(5) {
+      val diff =
+        signedAngleDiff(
+          normalize360(moonTropicalLongitude(jd) - sunTropicalLongitude(jd)),
+          targetElongationDeg,
+        )
       jd -= diff / 12.190749
     }
     return jd
