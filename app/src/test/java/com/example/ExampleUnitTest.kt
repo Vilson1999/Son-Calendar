@@ -147,4 +147,53 @@ class ExampleUnitTest {
     assertTrue(toggleOff.matches(grahanHoliday))
     assertEquals(false, toggleOff.matches(routinePanchang))
   }
+
+  @Test
+  fun indian_lunar_calendar_has_no_duplicate_entries_and_no_non_indian_holidays() {
+    val nonLunarTitles =
+      setOf(
+        "New Year's Day",
+        "Christmas Day",
+        "Good Friday",
+        "Easter Sunday",
+        "Eid-ul-Fitr",
+        "Eid-ul-Adha (Bakrid)",
+        "Muharram",
+        "Milad-un-Nabi",
+        "National Science Day",
+        "Teachers' Day",
+      )
+
+    for (month in 1..12) {
+      val ym = YearMonth.of(2026, month)
+      val computed = HinduPanchangEngine.computeMonthHolidays(ym, IndiaState.UTTAR_PRADESH)
+      val byDate = computed.groupBy { it.date }
+      byDate.forEach { (date, list) ->
+        assertEquals(
+          "Duplicate titles on $date: ${list.map { it.title }}",
+          list.size,
+          list.map { it.title }.distinct().size,
+        )
+        val nonPanchang = list.filter { it.category != HolidayCategory.PANCHANG }
+        val purnimaOrAmavasyaDup =
+          nonPanchang.isNotEmpty() &&
+            list.any {
+              it.category == HolidayCategory.PANCHANG &&
+                ("Purnima (Snan-Daan)" in it.title || "Amavasya (Snan-Daan)" in it.title)
+            }
+        assertEquals(
+          "Duplicate festival + Purnima/Amavasya Snan-Daan on $date: ${list.map { it.title }}",
+          false,
+          purnimaOrAmavasyaDup,
+        )
+      }
+      computed.forEach { holiday ->
+        assertEquals(
+          "Unexpected non-Indian-lunar holiday: ${holiday.title}",
+          false,
+          holiday.title in nonLunarTitles,
+        )
+      }
+    }
+  }
 }

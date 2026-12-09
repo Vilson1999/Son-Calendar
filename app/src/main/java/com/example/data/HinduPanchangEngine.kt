@@ -9,8 +9,6 @@ import com.example.model.PanchangDayInfo
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.chrono.HijrahChronology
-import java.time.temporal.ChronoField
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -493,8 +491,6 @@ object HinduPanchangEngine {
     var prevNakshatra = snapshotAt(julianDayIst(prevDate, 12.0)).nakshatra
 
     val gregorianYear = yearMonth.year
-    val easter = computeGregorianEaster(gregorianYear)
-    val goodFriday = easter.minusDays(2)
 
     // Precompute Makar Sankranti date for Lohri / Mattu Pongal lookup in Jan
     val makarSankrantiDate = findSankrantiDate(gregorianYear, 1, 9)
@@ -628,11 +624,11 @@ object HinduPanchangEngine {
           results.add(
             IndianHoliday(
               date = date,
-              title = "Ugadi / Gudi Padwa / Chaitra Navratri",
-              category = HolidayCategory.REGIONAL,
-              region = IndiaRegion.SOUTH,
-              stateTag = "KA, AP, TS, MH & Pan-India",
-              summary = "Traditional Hindu Lunisolar New Year & Chaitra Navratri start",
+              title = "Vikram Samvat New Year / Ugadi / Gudi Padwa",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Chaitra Shukla Pratipada • Pan-India",
+              summary = "Vikram Samvat Hindu New Year, Ugadi, Gudi Padwa & Chaitra Navratri",
             )
           )
         }
@@ -1100,8 +1096,14 @@ object HinduPanchangEngine {
         }
       val masaLabel = MASA_NAMES[displayMasaIdx]
 
-      // Ekadashi
-      if ((sunrise.tithi == 11 || sunrise.tithi == 26) && prevSunriseTithi != sunrise.tithi) {
+      // Ekadashi (avoid duplicate row when Gita Jayanti is already listed on the same date)
+      val hasNamedFestivalOnDate =
+        results.any { it.date == date && it.category != HolidayCategory.PANCHANG }
+      if (
+        (sunrise.tithi == 11 || sunrise.tithi == 26) &&
+          prevSunriseTithi != sunrise.tithi &&
+          !hasNamedFestivalOnDate
+      ) {
         val ekadashiTitle =
           if (isAdhika) {
             if (sunrise.tithi == 11) "Padmini Ekadashi (Adhika)" else "Parama Ekadashi (Adhika)"
@@ -1173,8 +1175,8 @@ object HinduPanchangEngine {
         )
       }
 
-      // Purnima (Full Moon Snan & Daan)
-      if (sunrise.tithi == 15 && prevSunriseTithi != 15) {
+      // Purnima (Full Moon Snan & Daan - only if no named Purnima festival already on this date)
+      if (sunrise.tithi == 15 && prevSunriseTithi != 15 && !hasNamedFestivalOnDate) {
         results.add(
           IndianHoliday(
             date = date,
@@ -1187,8 +1189,8 @@ object HinduPanchangEngine {
         )
       }
 
-      // Amavasya (New Moon Snan & Pitru Daan)
-      if (sunrise.tithi == 30 && prevSunriseTithi != 30) {
+      // Amavasya (New Moon Snan & Pitru Daan - only if no named Amavasya festival already on this date)
+      if (sunrise.tithi == 30 && prevSunriseTithi != 30 && !hasNamedFestivalOnDate) {
         val amavasyaTitle =
           when {
             date.dayOfWeek == DayOfWeek.MONDAY -> "Somvati Amavasya (Snan-Daan)"
@@ -1208,91 +1210,12 @@ object HinduPanchangEngine {
         )
       }
 
-      // 4. Christian Holidays (Gregorian Computus)
-      if (date == goodFriday) {
-        results.add(
-          IndianHoliday(
-            date = date,
-            title = "Good Friday",
-            category = HolidayCategory.NATIONAL,
-            region = IndiaRegion.ALL_INDIA,
-            stateTag = "Gazetted Holiday",
-            summary = "Christian observance commemorating the crucifixion",
-          )
-        )
-      }
-      if (date == easter) {
-        results.add(
-          IndianHoliday(
-            date = date,
-            title = "Easter Sunday",
-            category = HolidayCategory.FESTIVAL,
-            region = IndiaRegion.ALL_INDIA,
-            stateTag = "Pan-India",
-            summary = "Christian festival celebrating the resurrection",
-          )
-        )
-      }
-
-      // 5. Islamic Holidays (via built-in HijrahChronology)
-      runCatching {
-        val hijri = HijrahChronology.INSTANCE.date(date)
-        val hMonth = hijri.get(ChronoField.MONTH_OF_YEAR)
-        val hDay = hijri.get(ChronoField.DAY_OF_MONTH)
-        when {
-          hMonth == 1 && hDay == 10 ->
-            results.add(
-              IndianHoliday(
-                date = date,
-                title = "Muharram",
-                category = HolidayCategory.NATIONAL,
-                region = IndiaRegion.ALL_INDIA,
-                stateTag = "Gazetted Holiday",
-                summary = "10th of Muharram (Ashura) Islamic remembrance",
-              )
-            )
-          hMonth == 3 && hDay == 12 ->
-            results.add(
-              IndianHoliday(
-                date = date,
-                title = "Milad-un-Nabi",
-                category = HolidayCategory.JAYANTI,
-                region = IndiaRegion.ALL_INDIA,
-                stateTag = "Gazetted Holiday",
-                summary = "Birthday observance of Prophet Muhammad",
-              )
-            )
-          hMonth == 10 && hDay == 1 ->
-            results.add(
-              IndianHoliday(
-                date = date,
-                title = "Eid-ul-Fitr",
-                category = HolidayCategory.NATIONAL,
-                region = IndiaRegion.ALL_INDIA,
-                stateTag = "Gazetted Holiday",
-                summary = "Celebration marking the end of Ramadan",
-              )
-            )
-          hMonth == 12 && hDay == 10 ->
-            results.add(
-              IndianHoliday(
-                date = date,
-                title = "Eid-ul-Adha (Bakrid)",
-                category = HolidayCategory.NATIONAL,
-                region = IndiaRegion.ALL_INDIA,
-                stateTag = "Gazetted Holiday",
-                summary = "Festival of sacrifice on 10th Dhul Hijjah",
-              )
-            )
-        }
-      }
-
       prevSunRashi = sunrise.sunRashi
       prevSunriseTithi = sunrise.tithi
       prevNakshatra = noon.nakshatra
     }
 
-    return results
+    return results.distinctBy { it.date to it.title }
   }
 
   private fun findGrahanOnDate(date: LocalDate, state: IndiaState): GrahanEvent? {
@@ -1513,24 +1436,6 @@ object HinduPanchangEngine {
       prev = current
     }
     return null
-  }
-
-  private fun computeGregorianEaster(year: Int): LocalDate {
-    val a = year % 19
-    val b = year / 100
-    val c = year % 100
-    val d = b / 4
-    val e = b % 4
-    val f = (b + 8) / 25
-    val g = (b - f + 1) / 3
-    val h = (19 * a + b - d - g + 15) % 30
-    val i = c / 4
-    val k = c % 4
-    val l = (32 + 2 * e + 2 * i - h - k) % 7
-    val m = (a + 11 * h + 22 * l) / 451
-    val month = (h + l - 7 * m + 114) / 31
-    val day = ((h + l - 7 * m + 114) % 31) + 1
-    return LocalDate.of(year, month, day)
   }
 
   private fun snapshotAt(jd: Double): LunarSnapshot {

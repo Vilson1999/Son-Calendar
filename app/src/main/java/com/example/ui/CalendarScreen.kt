@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.CalendarSettings
 import com.example.model.ColorIntensity
+import com.example.model.HolidayCategory
 import com.example.model.IndianHoliday
 import com.example.model.PanchangDayInfo
 import com.example.model.ThemePreference
@@ -503,8 +505,8 @@ private fun SingleMonthCalendarCard(
                 shape = RoundedCornerShape(8.dp),
                 color = headerColors.background,
                 modifier =
-                  Modifier.width(44.dp)
-                    .height(42.dp)
+                  Modifier.width(48.dp)
+                    .height(43.dp)
                     .testTag("weekday_header_${dayLabel.lowercase()}"),
               ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -513,8 +515,13 @@ private fun SingleMonthCalendarCard(
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                    style =
+                      MaterialTheme.typography.titleSmall.copy(
+                        fontFamily = FontFamily.SansSerif,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                      ),
                     color = headerColors.text,
                   )
                 }
@@ -522,7 +529,7 @@ private fun SingleMonthCalendarCard(
 
               rowDates.forEach { date ->
                 if (date == null) {
-                  Spacer(modifier = Modifier.weight(1f).height(42.dp))
+                  Spacer(modifier = Modifier.weight(1f).height(43.dp))
                 } else {
                   val dayHolidays = holidaysByDate[date].orEmpty()
                   DayCell(
@@ -534,7 +541,7 @@ private fun SingleMonthCalendarCard(
                     settings = settings,
                     isDark = isDark,
                     onClick = { onSelectDate(date) },
-                    modifier = Modifier.weight(1f).height(42.dp),
+                    modifier = Modifier.weight(1f).height(43.dp),
                   )
                 }
               }
@@ -598,23 +605,31 @@ private fun DayCell(
       if (isToday) {
         Box(
           modifier =
-            Modifier.size(23.dp)
+            Modifier.size(24.dp)
               .clip(CircleShape)
               .background(MaterialTheme.colorScheme.primary),
           contentAlignment = Alignment.Center,
         ) {
           Text(
             text = date.dayOfMonth.toString(),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            style =
+              MaterialTheme.typography.titleSmall.copy(
+                fontFamily = FontFamily.SansSerif,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+              ),
             color = MaterialTheme.colorScheme.onPrimary,
           )
         }
       } else {
         Text(
           text = date.dayOfMonth.toString(),
-          style = MaterialTheme.typography.titleSmall,
-          fontWeight = if (holidays.isNotEmpty() || isSunday) FontWeight.Bold else FontWeight.Medium,
+          style =
+            MaterialTheme.typography.titleSmall.copy(
+              fontFamily = FontFamily.SansSerif,
+              fontSize = 14.sp,
+              fontWeight = FontWeight.Bold,
+            ),
           color = dateTextColor,
         )
       }
@@ -674,11 +689,27 @@ private fun SelectedDayCard(
         overflow = TextOverflow.Ellipsis,
       )
 
-      if (holidays.isNotEmpty()) {
+      if (panchang != null) {
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+          text =
+            "Vikram Samvat ${panchang.vikramSamvat} • ${panchang.masaName} ${panchang.paksha} ${panchang.tithiName} • ${panchang.nakshatraName}",
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.Medium,
+          color = MaterialTheme.colorScheme.primary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.testTag("vikram_samvat_date"),
+        )
+      }
+
+      val dayFestivals =
+        remember(holidays) { holidays.filter { it.category != HolidayCategory.PANCHANG } }
+      if (dayFestivals.isNotEmpty()) {
         Spacer(modifier = Modifier.height(6.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
         Spacer(modifier = Modifier.height(6.dp))
-        holidays.forEachIndexed { idx, holiday ->
+        dayFestivals.forEachIndexed { idx, holiday ->
           if (idx > 0) Spacer(modifier = Modifier.height(5.dp))
           Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -808,6 +839,9 @@ private fun CalendarDetailsAndHolidaysList(
   onSelectDate: (LocalDate) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val monthFestivalsAndHolidays =
+    remember(monthHolidays) { monthHolidays.filter { it.category != HolidayCategory.PANCHANG } }
+
   LazyColumn(
     modifier = modifier.fillMaxWidth().testTag("month_holidays_list"),
     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -835,7 +869,7 @@ private fun CalendarDetailsAndHolidaysList(
           color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-          text = "${monthHolidays.size}",
+          text = "${monthFestivalsAndHolidays.size}",
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.primary,
           fontWeight = FontWeight.Bold,
@@ -843,9 +877,9 @@ private fun CalendarDetailsAndHolidaysList(
       }
     }
 
-    if (monthHolidays.isNotEmpty()) {
+    if (monthFestivalsAndHolidays.isNotEmpty()) {
       items(
-        items = monthHolidays,
+        items = monthFestivalsAndHolidays,
         key = { "${it.date}_${it.title}" },
       ) { holiday ->
         val style =

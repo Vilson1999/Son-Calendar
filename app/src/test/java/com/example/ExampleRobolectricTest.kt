@@ -55,11 +55,15 @@ class ExampleRobolectricTest {
     val jan2026 = repo.getHolidaysForMonth(YearMonth.of(2026, 1), tnSettings)
     assertTrue(jan2026[LocalDate.of(2026, 1, 26)]?.any { it.category == HolidayCategory.NATIONAL } == true)
     assertTrue(jan2026[LocalDate.of(2026, 1, 14)]?.any { it.category == HolidayCategory.FESTIVAL } == true)
-    assertTrue(jan2026[LocalDate.of(2026, 1, 12)]?.any { it.category == HolidayCategory.JAYANTI } == true)
+    assertTrue(jan2026[LocalDate.of(2026, 1, 23)]?.any { it.category == HolidayCategory.FESTIVAL } == true)
     // Both North India (Lohri on Jan 13) and South India (Mattu Pongal on Jan 15) show up
     assertTrue(jan2026.containsKey(LocalDate.of(2026, 1, 13)))
     assertTrue(jan2026.containsKey(LocalDate.of(2026, 1, 15)))
     assertTrue(jan2026.values.flatten().any { it.category == HolidayCategory.PANCHANG })
+    // No duplicate titles on any date
+    jan2026.values.forEach { list ->
+      assertEquals(list.size, list.map { it.title }.distinct().size)
+    }
   }
 
   @Test
@@ -100,7 +104,13 @@ class ExampleRobolectricTest {
       assertTrue("Missing Diwali in $year", yearlyHolidays.any { "Diwali" in it.title })
       assertTrue("Missing Holi in $year", yearlyHolidays.any { "Holi" in it.title })
       assertTrue("Missing Ekadashi in $year", yearlyHolidays.any { "Ekadashi" in it.title })
-      assertTrue("Missing Eid in $year", yearlyHolidays.any { "Eid-ul-Fitr" in it.title })
+      assertTrue("Missing Maha Shivaratri in $year", yearlyHolidays.any { "Maha Shivaratri" in it.title })
+      assertTrue("Missing Republic Day in $year", yearlyHolidays.any { "Republic Day" in it.title })
+      assertEquals(
+        "Unexpected non-lunar holiday in $year",
+        false,
+        yearlyHolidays.any { "Eid-ul-Fitr" in it.title || "Good Friday" in it.title || "Christmas" in it.title },
+      )
 
       val panchang = HinduPanchangEngine.computePanchang(LocalDate.of(year, 8, 15))
       assertTrue(panchang.vikramSamvat == year + 57)
@@ -184,9 +194,10 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("day_cell_2026-08-31").assertIsDisplayed()
     composeTestRule.onNodeWithTag("month_holidays_list").assertIsDisplayed()
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("vikram_samvat_date").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Vikram Samvat 2083", substring = true).assertIsDisplayed()
     composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("selected_state_pill").assertDoesNotExist()
-    composeTestRule.onNodeWithText("VS 2083", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithText("August").assertIsDisplayed()
     composeTestRule.onNodeWithText("2026").assertIsDisplayed()
 
