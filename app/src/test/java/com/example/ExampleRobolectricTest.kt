@@ -131,10 +131,27 @@ class ExampleRobolectricTest {
     assertTrue("Expected vertical Sun-to-Sat rows", sunTop < satTop)
     composeTestRule.onNodeWithTag("day_cell_2026-08-01").assertIsDisplayed()
     composeTestRule.onNodeWithTag("day_cell_2026-08-31").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("month_holidays_list").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
+    composeTestRule.onNodeWithText("VS 2083", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithText("August").assertIsDisplayed()
     composeTestRule.onNodeWithText("2026").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("month_dropdown_button").performClick()
     composeTestRule.onNodeWithTag("month_dropdown_menu").assertIsDisplayed()
+  }
+
+  @Test
+  fun `splash screen displays app icon, app name, and Vilson Sonkar`() {
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        com.example.ui.SplashScreen(isDataReady = true, onFinished = {})
+      }
+    }
+
+    composeTestRule.onNodeWithTag("custom_splash_screen").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("splash_app_icon").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Son Calendar").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Vilson Sonkar").assertIsDisplayed()
   }
 }

@@ -38,10 +38,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -78,14 +74,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.HinduPanchangEngine
 import com.example.model.CalendarSettings
 import com.example.model.ColorIntensity
 import com.example.model.IndianHoliday
-import com.example.model.PanchangDayInfo
 import com.example.model.ThemePreference
 import com.example.ui.theme.categoryAccentColor
 import com.example.ui.theme.resolveDayColorStyle
+import com.example.ui.theme.resolveWeekdayHeaderColors
 import java.time.LocalDate
 import java.time.Month
 import java.time.YearMonth
@@ -116,12 +111,6 @@ fun CalendarScreen(
 
   val currentOnPreviousMonth by rememberUpdatedState(onPreviousMonth)
   val currentOnNextMonth by rememberUpdatedState(onNextMonth)
-
-  val selectedPanchang =
-    remember(uiState.selectedDate, uiState.panchangByDate) {
-      uiState.panchangByDate[uiState.selectedDate]
-        ?: HinduPanchangEngine.computePanchang(uiState.selectedDate)
-    }
 
   Scaffold(
     modifier =
@@ -186,24 +175,14 @@ fun CalendarScreen(
             )
           }
 
-          Column(
+          CalendarDetailsAndHolidaysList(
+            selectedDate = uiState.selectedDate,
+            selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
+            monthHolidays = uiState.monthHolidays,
+            isDark = isDark,
+            onSelectDate = onSelectDate,
             modifier = Modifier.weight(0.95f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            SelectedDayCard(
-              selectedDate = uiState.selectedDate,
-              panchang = selectedPanchang,
-              holidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
-              isDark = isDark,
-            )
-            MonthHolidaysList(
-              monthHolidays = uiState.monthHolidays,
-              selectedDate = uiState.selectedDate,
-              isDark = isDark,
-              onSelectDate = onSelectDate,
-              modifier = Modifier.weight(1f),
-            )
-          }
+          )
         }
       } else {
         Column(
@@ -220,16 +199,10 @@ fun CalendarScreen(
             onSelectDate = onSelectDate,
           )
 
-          SelectedDayCard(
+          CalendarDetailsAndHolidaysList(
             selectedDate = uiState.selectedDate,
-            panchang = selectedPanchang,
-            holidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
-            isDark = isDark,
-          )
-
-          MonthHolidaysList(
+            selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
             monthHolidays = uiState.monthHolidays,
-            selectedDate = uiState.selectedDate,
             isDark = isDark,
             onSelectDate = onSelectDate,
             modifier = Modifier.weight(1f),
@@ -310,7 +283,7 @@ private fun CalendarTopBar(
               )
               Spacer(modifier = Modifier.width(2.dp))
               Icon(
-                imageVector = Icons.Filled.ArrowDropDown,
+                painter = painterResource(R.drawable.ic_arrow_drop_down),
                 contentDescription = stringResource(R.string.action_select_month),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
@@ -348,7 +321,7 @@ private fun CalendarTopBar(
                 color = MaterialTheme.colorScheme.primary,
               )
               Icon(
-                imageVector = Icons.Filled.ArrowDropDown,
+                painter = painterResource(R.drawable.ic_arrow_drop_down),
                 contentDescription = stringResource(R.string.action_select_year),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
@@ -374,7 +347,7 @@ private fun CalendarTopBar(
             .testTag("settings_button"),
       ) {
         Icon(
-          imageVector = Icons.Outlined.Settings,
+          painter = painterResource(R.drawable.ic_settings),
           contentDescription = stringResource(R.string.action_settings),
           tint = MaterialTheme.colorScheme.onSurface,
         )
@@ -410,7 +383,7 @@ private fun MonthDropdownMenu(
         trailingIcon = {
           if (isSelected) {
             Icon(
-              imageVector = Icons.Filled.Check,
+              painter = painterResource(R.drawable.ic_check),
               contentDescription = null,
               tint = MaterialTheme.colorScheme.primary,
               modifier = Modifier.size(18.dp),
@@ -466,7 +439,7 @@ private fun YearDropdownMenu(
         trailingIcon = {
           if (isSelected) {
             Icon(
-              imageVector = Icons.Filled.Check,
+              painter = painterResource(R.drawable.ic_check),
               contentDescription = null,
               tint = MaterialTheme.colorScheme.primary,
               modifier = Modifier.size(18.dp),
@@ -513,6 +486,7 @@ private fun SingleMonthCalendarCard(
         ) {
           SUNDAY_FIRST_HEADERS.forEachIndexed { dayRowIndex, dayLabel ->
             val isSunday = dayRowIndex == 0
+            val headerColors = resolveWeekdayHeaderColors(isSunday = isSunday, isDark = isDark)
             val rowDates = grid[dayRowIndex]
 
             Row(
@@ -522,12 +496,7 @@ private fun SingleMonthCalendarCard(
             ) {
               Surface(
                 shape = RoundedCornerShape(8.dp),
-                color =
-                  if (isSunday) {
-                    if (isDark) Color(0xFF2D1919) else Color(0xFFFDECEC)
-                  } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                  },
+                color = headerColors.background,
                 modifier =
                   Modifier.width(44.dp)
                     .height(42.dp)
@@ -541,12 +510,7 @@ private fun SingleMonthCalendarCard(
                     softWrap = false,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color =
-                      if (isSunday) {
-                        if (isDark) Color(0xFFEF9A9A) else Color(0xFFC62828)
-                      } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                      },
+                    color = headerColors.text,
                   )
                 }
               }
@@ -673,7 +637,6 @@ private fun DayCell(
 @Composable
 private fun SelectedDayCard(
   selectedDate: LocalDate,
-  panchang: PanchangDayInfo,
   holidays: List<IndianHoliday>,
   isDark: Boolean,
 ) {
@@ -695,44 +658,11 @@ private fun SelectedDayCard(
     modifier = Modifier.fillMaxWidth().testTag("selected_day_card"),
   ) {
     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(
-          text = selectedDate.format(dateFormatter),
-          style = MaterialTheme.typography.labelMedium,
-          fontWeight = FontWeight.Bold,
-          color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f),
-        )
-        Text(
-          text = "VS ${panchang.vikramSamvat}",
-          style = MaterialTheme.typography.labelSmall,
-          fontWeight = FontWeight.SemiBold,
-          color = MaterialTheme.colorScheme.primary,
-        )
-      }
-
-      Spacer(modifier = Modifier.height(3.dp))
-
       Text(
-        text =
-          "${panchang.masaName} • ${panchang.paksha} ${panchang.tithiName} • ${panchang.nakshatraName}",
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-      Text(
-        text =
-          "Yoga: ${panchang.yogaName} • Karana: ${panchang.karanaName} • Shaka ${panchang.shakaSamvat}",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        text = selectedDate.format(dateFormatter),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -777,129 +707,138 @@ private fun SelectedDayCard(
 }
 
 @Composable
-private fun MonthHolidaysList(
-  monthHolidays: List<IndianHoliday>,
+private fun CalendarDetailsAndHolidaysList(
   selectedDate: LocalDate,
+  selectedDayHolidays: List<IndianHoliday>,
+  monthHolidays: List<IndianHoliday>,
   isDark: Boolean,
   onSelectDate: (LocalDate) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  Column(modifier = modifier.fillMaxWidth()) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Text(
-        text = stringResource(R.string.festivals_and_holidays),
-        style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
-        color = MaterialTheme.colorScheme.onBackground,
-      )
-      Text(
-        text = "${monthHolidays.size}",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
+  LazyColumn(
+    modifier = modifier.fillMaxWidth().testTag("month_holidays_list"),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+    contentPadding = PaddingValues(bottom = 20.dp),
+  ) {
+    item(key = "selected_day_card") {
+      SelectedDayCard(
+        selectedDate = selectedDate,
+        holidays = selectedDayHolidays,
+        isDark = isDark,
       )
     }
 
-    if (monthHolidays.isNotEmpty()) {
-      LazyColumn(
-        modifier = Modifier.fillMaxSize().testTag("month_holidays_list"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 20.dp),
+    item(key = "holidays_header") {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        items(
-          items = monthHolidays,
-          key = { "${it.date}_${it.title}" },
-        ) { holiday ->
-          val style =
-            resolveDayColorStyle(
-              primaryCategory = holiday.category,
-              isSunday = holiday.date.dayOfWeek.value == 7,
-              isDark = isDark,
-              intensity = ColorIntensity.SOFT,
-            )
-          val isDateSelected = holiday.date == selectedDate
+        Text(
+          text = stringResource(R.string.festivals_and_holidays),
+          style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
+          color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+          text = "${monthHolidays.size}",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.primary,
+          fontWeight = FontWeight.Bold,
+        )
+      }
+    }
 
-          Surface(
-            onClick = { onSelectDate(holiday.date) },
-            shape = RoundedCornerShape(10.dp),
-            color =
-              if (isDateSelected) {
-                style?.background ?: MaterialTheme.colorScheme.primaryContainer
-              } else {
-                MaterialTheme.colorScheme.surface
-              },
-            border =
-              BorderStroke(
-                width = if (isDateSelected) 1.5.dp else 1.dp,
-                color =
-                  if (isDateSelected) {
-                    style?.accent ?: MaterialTheme.colorScheme.primary
-                  } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                  },
-              ),
-            modifier = Modifier.fillMaxWidth(),
+    if (monthHolidays.isNotEmpty()) {
+      items(
+        items = monthHolidays,
+        key = { "${it.date}_${it.title}" },
+      ) { holiday ->
+        val style =
+          resolveDayColorStyle(
+            primaryCategory = holiday.category,
+            isSunday = holiday.date.dayOfWeek.value == 7,
+            isDark = isDark,
+            intensity = ColorIntensity.SOFT,
+          )
+        val isDateSelected = holiday.date == selectedDate
+
+        Surface(
+          onClick = { onSelectDate(holiday.date) },
+          shape = RoundedCornerShape(10.dp),
+          color =
+            if (isDateSelected) {
+              style?.background ?: MaterialTheme.colorScheme.primaryContainer
+            } else {
+              MaterialTheme.colorScheme.surface
+            },
+          border =
+            BorderStroke(
+              width = if (isDateSelected) 1.5.dp else 1.dp,
+              color =
+                if (isDateSelected) {
+                  style?.accent ?: MaterialTheme.colorScheme.primary
+                } else {
+                  MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                },
+            ),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Surface(
+              shape = RoundedCornerShape(8.dp),
+              color = style?.badgeBackground ?: MaterialTheme.colorScheme.surfaceVariant,
+              modifier = Modifier.size(width = 46.dp, height = 46.dp),
             ) {
-              Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = style?.badgeBackground ?: MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(width = 46.dp, height = 46.dp),
+              Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
               ) {
-                Column(
-                  horizontalAlignment = Alignment.CenterHorizontally,
-                  verticalArrangement = Arrangement.Center,
-                ) {
-                  Text(
-                    text = holiday.date.dayOfMonth.toString(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = style?.dateText ?: MaterialTheme.colorScheme.onSurface,
-                  )
-                  Text(
-                    text =
-                      holiday.date.dayOfWeek
-                        .getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
-                        .uppercase(Locale.ENGLISH),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
-                    color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-              }
-
-              Column(modifier = Modifier.weight(1f)) {
                 Text(
-                  text = holiday.title,
-                  style = MaterialTheme.typography.titleSmall,
-                  color = MaterialTheme.colorScheme.onSurface,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
+                  text = holiday.date.dayOfMonth.toString(),
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = style?.dateText ?: MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                  text = "${holiday.category.label} • ${holiday.stateTag}",
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
+                  text =
+                    holiday.date.dayOfWeek
+                      .getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+                      .uppercase(Locale.ENGLISH),
+                  style = MaterialTheme.typography.labelSmall,
+                  fontSize = 10.sp,
+                  color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
+            }
 
-              Icon(
-                painter = painterResource(R.drawable.ic_celebration),
-                contentDescription = null,
-                tint = categoryAccentColor(holiday.category, isDark),
-                modifier = Modifier.size(18.dp),
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = holiday.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Spacer(modifier = Modifier.height(2.dp))
+              Text(
+                text = "${holiday.category.label} • ${holiday.stateTag}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
+
+            Icon(
+              painter = painterResource(R.drawable.ic_celebration),
+              contentDescription = null,
+              tint = categoryAccentColor(holiday.category, isDark),
+              modifier = Modifier.size(18.dp),
+            )
           }
         }
       }

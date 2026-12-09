@@ -18,6 +18,7 @@ val PlumContainer = Color(0xFFEDE7F6)
 val CharcoalInk = Color(0xFF1F1A17)
 val MutedStone = Color(0xFF6B5E57)
 val WarmOutline = Color(0xFFE3D8CC)
+val LauncherIconBackdrop = Color(0xFFBF4307)
 
 // Warm Almanac Dark Palette
 val DarkEspressoBackground = Color(0xFF151210)
@@ -37,6 +38,24 @@ data class DayColorStyle(
   val accent: Color,
   val badgeBackground: Color,
 )
+
+data class WeekdayHeaderColors(
+  val background: Color,
+  val text: Color,
+)
+
+fun resolveWeekdayHeaderColors(isSunday: Boolean, isDark: Boolean): WeekdayHeaderColors =
+  if (isSunday) {
+    WeekdayHeaderColors(
+      background = if (isDark) Color(0xFF2D1919) else Color(0xFFFDECEC),
+      text = if (isDark) Color(0xFFEF9A9A) else Color(0xFFC62828),
+    )
+  } else {
+    WeekdayHeaderColors(
+      background = if (isDark) Color(0xFF172D1C) else Color(0xFFE4F4E7),
+      text = if (isDark) Color(0xFF81C784) else Color(0xFF1B6E2D),
+    )
+  }
 
 fun categoryAccentColor(category: HolidayCategory, isDark: Boolean): Color =
   when (category) {
