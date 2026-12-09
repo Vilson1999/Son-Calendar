@@ -149,20 +149,9 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun indian_lunar_calendar_has_no_duplicate_entries_and_no_non_indian_holidays() {
-    val nonLunarTitles =
-      setOf(
-        "New Year's Day",
-        "Christmas Day",
-        "Good Friday",
-        "Easter Sunday",
-        "Eid-ul-Fitr",
-        "Eid-ul-Adha (Bakrid)",
-        "Muharram",
-        "Milad-un-Nabi",
-        "National Science Day",
-        "Teachers' Day",
-      )
+  fun all_india_holidays_festivals_grahan_jayantis_and_days_have_no_duplicates() {
+    val context = com.example.data.IndianHolidayRepository::class.java
+    assertTrue(context.simpleName.isNotBlank())
 
     for (month in 1..12) {
       val ym = YearMonth.of(2026, month)
@@ -187,18 +176,11 @@ class ExampleUnitTest {
           purnimaOrAmavasyaDup,
         )
       }
-      computed.forEach { holiday ->
-        assertEquals(
-          "Unexpected non-Indian-lunar holiday: ${holiday.title}",
-          false,
-          holiday.title in nonLunarTitles,
-        )
-      }
     }
   }
 
   @Test
-  fun jan_2026_and_full_range_include_all_india_lunar_and_solar_festivals() {
+  fun jan_2026_and_full_range_include_all_india_festivals_and_days() {
     val janList = HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 1), IndiaState.TAMIL_NADU)
     assertTrue(janList.any { "Makar Sankranti" in it.title && it.category == HolidayCategory.FESTIVAL })
     assertTrue(janList.any { it.date == LocalDate.of(2026, 1, 23) && it.category == HolidayCategory.FESTIVAL })
@@ -216,5 +198,14 @@ class ExampleUnitTest {
       assertTrue("Missing Ekadashi in $year", yearly.any { "Ekadashi" in it.title })
       assertTrue("Missing Maha Shivaratri in $year", yearly.any { "Maha Shivaratri" in it.title })
     }
+
+    for (month in 1..12) {
+      val list = HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, month), IndiaState.UTTAR_PRADESH)
+      assertTrue("Expected non-empty lunar list for 2026-$month", list.isNotEmpty())
+    }
+    val dec2026 = HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 12), IndiaState.UTTAR_PRADESH)
+    assertTrue("Expected Vivah Panchami in Dec 2026", dec2026.any { it.title == "Vivah Panchami" })
+    assertTrue("Expected Gita Jayanti in Dec 2026", dec2026.any { it.title == "Gita Jayanti" })
+    assertTrue("Expected Dattatreya Jayanti in Dec 2026", dec2026.any { it.title == "Dattatreya Jayanti" })
   }
 }

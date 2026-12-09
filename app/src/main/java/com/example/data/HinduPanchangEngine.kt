@@ -98,40 +98,6 @@ object HinduPanchangEngine {
       "Revati",
     )
 
-  private val YOGA_NAMES =
-    listOf(
-      "Vishkambha",
-      "Priti",
-      "Ayushman",
-      "Saubhagya",
-      "Shobhana",
-      "Atiganda",
-      "Sukarma",
-      "Dhriti",
-      "Shula",
-      "Ganda",
-      "Vriddhi",
-      "Dhruva",
-      "Vyaghata",
-      "Harshana",
-      "Vajra",
-      "Siddhi",
-      "Vyatipata",
-      "Variyan",
-      "Parigha",
-      "Shiva",
-      "Siddha",
-      "Sadhya",
-      "Shubha",
-      "Shukla",
-      "Brahma",
-      "Indra",
-      "Vaidhriti",
-    )
-
-  private val MOVABLE_KARANAS =
-    listOf("Bava", "Balava", "Kaulava", "Taitila", "Garaja", "Vanija", "Vishti")
-
   private val RASHI_NAMES =
     listOf(
       "Mesha",
@@ -186,7 +152,6 @@ object HinduPanchangEngine {
   private data class LunarSnapshot(
     val tithi: Int, // 1..30
     val nakshatra: Int, // 1..27
-    val yoga: Int, // 1..27
     val karanaIndex: Int, // 1..60
     val sunSidereal: Double,
     val moonSidereal: Double,
@@ -228,15 +193,6 @@ object HinduPanchangEngine {
         }
       }
 
-    val karanaName =
-      when (snap.karanaIndex) {
-        1 -> "Kimstughna"
-        58 -> "Shakuni"
-        59 -> "Chatushpada"
-        60 -> "Naga"
-        else -> MOVABLE_KARANAS[(snap.karanaIndex - 2) % 7]
-      }
-
     val isPurnimanta = state.lunarSystem == LunarSystem.PURNIMANTA
     val displayMasaIndex =
       if (isPurnimanta && snap.tithi > 15 && !snap.isAdhikaMasa) {
@@ -247,12 +203,11 @@ object HinduPanchangEngine {
     val masaBase = MASA_NAMES[displayMasaIndex]
     val masaName = if (snap.isAdhikaMasa) "Adhika $masaBase" else masaBase
 
-    // Vikram Samvat starts in Chaitra Shukla 1 (March-April); Shaka Samvat is 135 years behind Vikram
+    // Vikram Samvat starts in Chaitra Shukla 1 (March-April)
     val beforeChaitra =
       date.monthValue <= 2 ||
         (date.monthValue <= 4 && snap.amantaMasaIndex >= 10)
     val vikramSamvat = if (beforeChaitra) date.year + 56 else date.year + 57
-    val shakaSamvat = vikramSamvat - 135
 
     // Sunrise/Sunset, Brahma Muhurat, Abhijit Muhurat, Rahu Kaal
     val dayDuration = (sunsetHours - sunriseHours).coerceAtLeast(8.0)
@@ -292,7 +247,7 @@ object HinduPanchangEngine {
         ((snap.amantaMasaIndex == 3 && snap.tithi >= 11) ||
           snap.amantaMasaIndex in 4..6 ||
           (snap.amantaMasaIndex == 7 && snap.tithi <= 11))
-    val isBhadra = karanaName == "Vishti"
+    val isBhadra = snap.karanaIndex in 2..57 && (snap.karanaIndex - 2) % 7 == 6
     val isRikta = snap.tithi in RIKTA_TITHIS
     val isShubhNakshatra = snap.nakshatra in SHUBH_VIVAH_NAKSHATRAS
     val isShubhVivahDay =
@@ -452,15 +407,10 @@ object HinduPanchangEngine {
       masaName = masaName,
       isAdhikaMasa = snap.isAdhikaMasa,
       nakshatraName = NAKSHATRA_NAMES[(snap.nakshatra - 1).coerceIn(0, 26)],
-      yogaName = YOGA_NAMES[(snap.yoga - 1).coerceIn(0, 26)],
-      karanaName = karanaName,
       vikramSamvat = vikramSamvat,
-      shakaSamvat = shakaSamvat,
-      rashiName = RASHI_NAMES[snap.sunRashi.coerceIn(0, 11)],
       state = state,
       lunarSystemLabel = state.lunarSystem.label,
       sunriseIst = sunriseStr,
-      sunsetIst = sunsetStr,
       brahmaMuhurat = brahmaRange,
       abhijitMuhurat = abhijitLabel,
       rahuKaal = "${formatIstTime(rahuStart)}–${formatIstTime(rahuEnd)}",
@@ -679,6 +629,18 @@ object HinduPanchangEngine {
               region = IndiaRegion.ALL_INDIA,
               stateTag = "Pan-India",
               summary = "Auspicious Vaishakha Shukla Tritiya of unending prosperity",
+            )
+          )
+        }
+        if (masa == 1 && sunrise.tithi == 14 && prevSunriseTithi != 14) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Narasimha Jayanti",
+              category = HolidayCategory.JAYANTI,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Pan-India",
+              summary = "Appearance day of Lord Narasimha on Vaishakha Shukla Chaturdashi",
             )
           )
         }
@@ -987,6 +949,18 @@ object HinduPanchangEngine {
             )
           )
         }
+        if (masa == 7 && sunrise.tithi == 12 && prevSunriseTithi != 12) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Tulsi Vivah",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Pan-India",
+              summary = "Ceremonial wedding of Goddess Tulsi and Lord Shaligram on Prabodhini Dwadashi",
+            )
+          )
+        }
         if (masa == 7 && sunrise.tithi == 15 && prevSunriseTithi != 15) {
           results.add(
             IndianHoliday(
@@ -1001,6 +975,18 @@ object HinduPanchangEngine {
         }
 
         // Margashirsha (8)
+        if (masa == 8 && sunrise.tithi == 5 && prevSunriseTithi != 5) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Vivah Panchami",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Pan-India",
+              summary = "Sacred wedding anniversary of Lord Rama and Goddess Sita",
+            )
+          )
+        }
         if (masa == 8 && sunrise.tithi == 11 && prevSunriseTithi != 11) {
           results.add(
             IndianHoliday(
@@ -1010,6 +996,18 @@ object HinduPanchangEngine {
               region = IndiaRegion.ALL_INDIA,
               stateTag = "Pan-India",
               summary = "Sacred anniversary of the Bhagavad Gita discourse",
+            )
+          )
+        }
+        if (masa == 8 && sunrise.tithi == 15 && prevSunriseTithi != 15) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Dattatreya Jayanti",
+              category = HolidayCategory.JAYANTI,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Pan-India",
+              summary = "Birth anniversary of Lord Dattatreya on Margashirsha Purnima",
             )
           )
         }
@@ -1024,6 +1022,18 @@ object HinduPanchangEngine {
               region = IndiaRegion.ALL_INDIA,
               stateTag = "North & East India",
               summary = "Worship of Goddess Saraswati & arrival of spring",
+            )
+          )
+        }
+        if (masa == 10 && sunrise.tithi == 7 && prevSunriseTithi != 7) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Ratha Saptami",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Pan-India • Surya Jayanti",
+              summary = "Magha Shukla Saptami honoring Lord Surya",
             )
           )
         }
@@ -1449,7 +1459,6 @@ object HinduPanchangEngine {
 
     val tithi = (floor(elongation / 12.0).toInt() + 1).coerceIn(1, 30)
     val nakshatra = (floor(moonSid / (360.0 / 27.0)).toInt() + 1).coerceIn(1, 27)
-    val yoga = (floor(normalize360(sunSid + moonSid) / (360.0 / 27.0)).toInt() + 1).coerceIn(1, 27)
     val karanaIndex = (floor(elongation / 6.0).toInt() + 1).coerceIn(1, 60)
     val sunRashi = (floor(sunSid / 30.0).toInt()).coerceIn(0, 11)
 
@@ -1465,7 +1474,6 @@ object HinduPanchangEngine {
     return LunarSnapshot(
       tithi = tithi,
       nakshatra = nakshatra,
-      yoga = yoga,
       karanaIndex = karanaIndex,
       sunSidereal = sunSid,
       moonSidereal = moonSid,

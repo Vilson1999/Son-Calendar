@@ -11,11 +11,9 @@ import com.example.model.PanchangDayInfo
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,14 +47,10 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
   init {
     viewModelScope.launch {
-      val savedSettings = settingsRepository.settingsFlow.first()
+      val savedSettings = settingsRepository.readSettings()
       val today = LocalDate.now()
       val rawInitialYm =
-        if (
-          savedSettings.rememberLastMonth &&
-            savedSettings.lastViewedYear != null &&
-            savedSettings.lastViewedMonth != null
-        ) {
+        if (savedSettings.lastViewedYear != null && savedSettings.lastViewedMonth != null) {
           runCatching {
               YearMonth.of(savedSettings.lastViewedYear, savedSettings.lastViewedMonth)
             }
@@ -65,14 +59,9 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
           YearMonth.from(today)
         }
       val initialYm = clampYearMonth(rawInitialYm)
-
       val initialSelected =
         if (YearMonth.from(today) == initialYm) today else initialYm.atDay(1)
-      val (holidaysMap, panchangMap) =
-        withContext(Dispatchers.Default) {
-          holidayRepository.getHolidaysForMonth(initialYm, savedSettings) to
-            holidayRepository.getPanchangForMonth(initialYm, savedSettings.selectedState)
-        }
+      val (holidaysMap, panchangMap) = loadMonthData(initialYm, savedSettings)
 
       _uiState.value =
         CalendarUiState(
@@ -136,11 +125,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     val updatedSettings = transform(_uiState.value.settings)
     val ym = _uiState.value.currentYearMonth
     viewModelScope.launch {
-      val (updatedMap, updatedPanchang) =
-        withContext(Dispatchers.Default) {
-          holidayRepository.getHolidaysForMonth(ym, updatedSettings) to
-            holidayRepository.getPanchangForMonth(ym, updatedSettings.selectedState)
-        }
+      val (updatedMap, updatedPanchang) = loadMonthData(ym, updatedSettings)
       _uiState.update {
         it.copy(
           settings = updatedSettings,
@@ -159,11 +144,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     val state = _uiState.value
     if (!state.isInitialized) return
     val ym = state.currentYearMonth
-    viewModelScope.launch(NonCancellable) {
-      settingsRepository.saveSettings(
-        state.settings.copy(lastViewedYear = ym.year, lastViewedMonth = ym.monthValue)
-      )
-    }
+    settingsRepository.saveLastViewedMonth(ym.year, ym.monthValue)
   }
 
   private fun navigateToYearMonth(
@@ -175,17 +156,10 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     val today = LocalDate.now()
     val nextSelectedDate =
       preferredDate
-        ?: when {
-          YearMonth.from(today) == clampedYm -> today
-          else -> clampedYm.atDay(1)
-        }
+        ?: if (YearMonth.from(today) == clampedYm) today else clampedYm.atDay(1)
 
     viewModelScope.launch {
-      val (holidaysMap, panchangMap) =
-        withContext(Dispatchers.Default) {
-          holidayRepository.getHolidaysForMonth(clampedYm, state.settings) to
-            holidayRepository.getPanchangForMonth(clampedYm, state.settings.selectedState)
-        }
+      val (holidaysMap, panchangMap) = loadMonthData(clampedYm, state.settings)
       _uiState.update {
         it.copy(
           currentYearMonth = clampedYm,
@@ -199,6 +173,15 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
       settingsRepository.saveLastViewedMonth(clampedYm.year, clampedYm.monthValue)
     }
   }
+
+  private suspend fun loadMonthData(
+    ym: YearMonth,
+    settings: CalendarSettings,
+  ): Pair<Map<LocalDate, List<IndianHoliday>>, Map<LocalDate, PanchangDayInfo>> =
+    withContext(Dispatchers.Default) {
+      holidayRepository.getHolidaysForMonth(ym, settings) to
+        holidayRepository.getPanchangForMonth(ym, settings.selectedState)
+    }
 
   private fun clampYearMonth(ym: YearMonth): YearMonth =
     when {

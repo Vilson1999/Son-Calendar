@@ -62,6 +62,7 @@ fun categoryAccentColor(category: HolidayCategory, isDark: Boolean): Color =
     HolidayCategory.NATIONAL -> if (isDark) Color(0xFFFF7961) else Color(0xFFC62828)
     HolidayCategory.FESTIVAL -> if (isDark) Color(0xFFFFB74D) else Color(0xFFD96B00)
     HolidayCategory.JAYANTI -> if (isDark) Color(0xFFCE93D8) else Color(0xFF5E35B1)
+    HolidayCategory.DAYS -> if (isDark) Color(0xFF80CBC4) else Color(0xFF00838F)
     HolidayCategory.REGIONAL -> if (isDark) Color(0xFF4DB6AC) else Color(0xFF00796B)
     HolidayCategory.PANCHANG -> if (isDark) Color(0xFF90CAF9) else Color(0xFF283593)
   }
@@ -114,6 +115,20 @@ fun resolveDayColorStyle(
         dateText = if (isDark) Color(0xFFE1BEE7) else Color(0xFF4A148C),
         accent = categoryAccentColor(HolidayCategory.JAYANTI, isDark),
         badgeBackground = if (isDark) Color(0xFF482E6B) else Color(0xFFD6C4F5),
+      )
+
+    HolidayCategory.DAYS ->
+      DayColorStyle(
+        background =
+          when {
+            isDark && vivid -> Color(0xFF10343B)
+            isDark -> Color(0xFF0E252B)
+            vivid -> Color(0xFFD0F0F5)
+            else -> Color(0xFFE6F7FA)
+          },
+        dateText = if (isDark) Color(0xFF80DEEA) else Color(0xFF006064),
+        accent = categoryAccentColor(HolidayCategory.DAYS, isDark),
+        badgeBackground = if (isDark) Color(0xFF164A54) else Color(0xFFB2EBF2),
       )
 
     HolidayCategory.REGIONAL ->

@@ -6,8 +6,9 @@ enum class HolidayCategory(val label: String, val priority: Int) {
   NATIONAL("National & Gazetted", 1),
   FESTIVAL("Festivals", 2),
   JAYANTI("Jayantis", 3),
-  REGIONAL("Regional Events", 4),
-  PANCHANG("Panchang & Vrats", 5),
+  DAYS("Important Days", 4),
+  REGIONAL("Regional Events", 5),
+  PANCHANG("Panchang & Vrats", 6),
 }
 
 enum class IndiaRegion(val label: String) {
@@ -64,7 +65,7 @@ enum class IndiaState(
 }
 
 enum class ThemePreference(val label: String) {
-  SYSTEM("System Default"),
+  SYSTEM("System"),
   LIGHT("Light"),
   DARK("Dark"),
 }
@@ -90,15 +91,10 @@ data class PanchangDayInfo(
   val masaName: String,
   val isAdhikaMasa: Boolean,
   val nakshatraName: String,
-  val yogaName: String,
-  val karanaName: String,
   val vikramSamvat: Int,
-  val shakaSamvat: Int,
-  val rashiName: String,
   val state: IndiaState = IndiaState.UTTAR_PRADESH,
   val lunarSystemLabel: String = LunarSystem.PURNIMANTA.label,
   val sunriseIst: String = "",
-  val sunsetIst: String = "",
   val brahmaMuhurat: String = "",
   val abhijitMuhurat: String = "",
   val rahuKaal: String = "",
@@ -119,7 +115,6 @@ data class CalendarSettings(
   val colorIntensity: ColorIntensity = ColorIntensity.VIVID,
   val selectedState: IndiaState = IndiaState.UTTAR_PRADESH,
   val showPanchangObservances: Boolean = true,
-  val rememberLastMonth: Boolean = true,
   val lastViewedYear: Int? = null,
   val lastViewedMonth: Int? = null,
   val folderStateAreaOpen: Boolean = true,

@@ -5,9 +5,6 @@ import com.example.model.CalendarSettings
 import com.example.model.ColorIntensity
 import com.example.model.IndiaState
 import com.example.model.ThemePreference
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 class SettingsRepository(context: Context) {
 
@@ -25,28 +22,17 @@ class SettingsRepository(context: Context) {
   }
 
   private val prefs = context.getSharedPreferences(Keys.PREFS_NAME, Context.MODE_PRIVATE)
-  private val _settingsFlow = MutableStateFlow(readSettings())
-  val settingsFlow: Flow<CalendarSettings> = _settingsFlow.asStateFlow()
 
-  private fun readSettings(): CalendarSettings {
+  fun readSettings(): CalendarSettings {
     val savedYear =
       if (prefs.contains(Keys.LAST_VIEWED_YEAR)) prefs.getInt(Keys.LAST_VIEWED_YEAR, 0) else null
     val savedMonth =
       if (prefs.contains(Keys.LAST_VIEWED_MONTH)) prefs.getInt(Keys.LAST_VIEWED_MONTH, 0) else null
 
     return CalendarSettings(
-      themePreference =
-        prefs.getString(Keys.THEME_PREFERENCE, null)?.let { raw ->
-          ThemePreference.entries.firstOrNull { it.name == raw }
-        } ?: ThemePreference.SYSTEM,
-      colorIntensity =
-        prefs.getString(Keys.COLOR_INTENSITY, null)?.let { raw ->
-          ColorIntensity.entries.firstOrNull { it.name == raw }
-        } ?: ColorIntensity.VIVID,
-      selectedState =
-        prefs.getString(Keys.SELECTED_STATE, null)?.let { raw ->
-          IndiaState.entries.firstOrNull { it.name == raw }
-        } ?: IndiaState.UTTAR_PRADESH,
+      themePreference = readEnum(Keys.THEME_PREFERENCE, ThemePreference.SYSTEM),
+      colorIntensity = readEnum(Keys.COLOR_INTENSITY, ColorIntensity.VIVID),
+      selectedState = readEnum(Keys.SELECTED_STATE, IndiaState.UTTAR_PRADESH),
       showPanchangObservances = prefs.getBoolean(Keys.SHOW_PANCHANG, true),
       lastViewedYear = savedYear,
       lastViewedMonth = savedMonth,
@@ -54,6 +40,11 @@ class SettingsRepository(context: Context) {
       folderAppearanceOpen = prefs.getBoolean(Keys.FOLDER_APPEARANCE_OPEN, true),
       folderAboutOpen = prefs.getBoolean(Keys.FOLDER_ABOUT_OPEN, false),
     )
+  }
+
+  private inline fun <reified T : Enum<T>> readEnum(key: String, default: T): T {
+    val raw = prefs.getString(key, null) ?: return default
+    return enumValues<T>().firstOrNull { it.name == raw } ?: default
   }
 
   fun saveSettings(settings: CalendarSettings) {
@@ -71,7 +62,6 @@ class SettingsRepository(context: Context) {
       }
       apply()
     }
-    _settingsFlow.value = settings
   }
 
   fun saveLastViewedMonth(year: Int, month: Int) {
@@ -80,6 +70,5 @@ class SettingsRepository(context: Context) {
       putInt(Keys.LAST_VIEWED_MONTH, month)
       apply()
     }
-    _settingsFlow.value = _settingsFlow.value.copy(lastViewedYear = year, lastViewedMonth = month)
   }
 }

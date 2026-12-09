@@ -2,11 +2,16 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.HinduPanchangEngine
 import com.example.data.IndianHolidayRepository
@@ -107,11 +112,11 @@ class ExampleRobolectricTest {
       assertTrue("Missing Ekadashi in $year", yearlyHolidays.any { "Ekadashi" in it.title })
       assertTrue("Missing Maha Shivaratri in $year", yearlyHolidays.any { "Maha Shivaratri" in it.title })
       assertTrue("Missing Republic Day in $year", yearlyHolidays.any { "Republic Day" in it.title })
-      assertEquals(
-        "Unexpected non-lunar holiday in $year",
-        false,
-        yearlyHolidays.any { "Eid-ul-Fitr" in it.title || "Good Friday" in it.title || "Christmas" in it.title },
-      )
+      assertTrue("Missing Teachers' Day in $year", yearlyHolidays.any { it.title == "Teachers' Day" })
+      assertTrue("Missing Children's Day in $year", yearlyHolidays.any { it.title == "Children's Day" })
+      assertTrue("Missing Ambedkar Jayanti in $year", yearlyHolidays.any { "Ambedkar Jayanti" in it.title })
+      assertTrue("Missing Good Friday in $year", yearlyHolidays.any { it.title == "Good Friday" })
+      assertTrue("Missing Christmas Day in $year", yearlyHolidays.any { it.title == "Christmas Day" })
 
       val panchang = HinduPanchangEngine.computePanchang(LocalDate.of(year, 8, 15))
       assertTrue(panchang.vikramSamvat == year + 57)
@@ -145,6 +150,12 @@ class ExampleRobolectricTest {
     // Scroll to West Bengal (28th state) and click it
     composeTestRule.onNodeWithTag("state_item_wb").performScrollTo().performClick()
     assertEquals(IndiaState.WEST_BENGAL, settings.selectedState)
+
+    // Scroll to Panchang toggle and verify label + hint text
+    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasAnyDescendant(hasTestTag("panchang_toggle")))
+    composeTestRule.onNodeWithTag("panchang_toggle").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Panchang").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Lagna, Grahan, Snan, Daan, Vrat, Muhurat").assertIsDisplayed()
   }
 
   @Test
@@ -243,6 +254,7 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
     composeTestRule.onNodeWithTag("panchang_timings").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Gita Jayanti").performScrollTo().assertIsDisplayed()
   }
 
   @Test
@@ -283,7 +295,7 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
     composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("Chandra Grahan", substring = true).assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Chandra Grahan", substring = true).onFirst().assertIsDisplayed()
     composeTestRule.onNodeWithText("Purnima Vrat", substring = true).assertIsDisplayed()
     composeTestRule.onNodeWithText("Mangalvar Vrat", substring = true).assertDoesNotExist()
   }

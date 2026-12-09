@@ -66,18 +66,19 @@ private val AppShapes =
   )
 
 @Composable
+fun isDarkThemeActive(themePreference: ThemePreference): Boolean =
+  when (themePreference) {
+    ThemePreference.SYSTEM -> isSystemInDarkTheme()
+    ThemePreference.LIGHT -> false
+    ThemePreference.DARK -> true
+  }
+
+@Composable
 fun UtsavCalendarTheme(
   themePreference: ThemePreference = ThemePreference.SYSTEM,
   content: @Composable () -> Unit,
 ) {
-  val darkTheme =
-    when (themePreference) {
-      ThemePreference.SYSTEM -> isSystemInDarkTheme()
-      ThemePreference.LIGHT -> false
-      ThemePreference.DARK -> true
-    }
-
-  val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+  val colorScheme = if (isDarkThemeActive(themePreference)) DarkColorScheme else LightColorScheme
 
   MaterialTheme(
     colorScheme = colorScheme,

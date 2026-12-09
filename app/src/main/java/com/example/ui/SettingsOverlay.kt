@@ -90,7 +90,7 @@ fun SettingsScreen(
     },
   ) { innerPadding ->
     LazyColumn(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
+      modifier = Modifier.fillMaxSize().padding(innerPadding).testTag("settings_list"),
       contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -103,28 +103,13 @@ fun SettingsScreen(
             onUpdateSettings { it.copy(folderStateAreaOpen = !it.folderStateAreaOpen) }
           },
         ) {
-          Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp),
-          ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-              Text(
-                text =
-                  "Active Area: ${settings.selectedState.displayName} (${settings.selectedState.lunarSystem.label})",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-              )
-              Spacer(modifier = Modifier.height(2.dp))
-              Text(
-                text =
-                  "Choose any of the 28 states for local Grahan, Muhurat, Lagna, Snan/Daan & Vrat timings. Festivals & holidays always show from All India.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
+          Text(
+            text = "${settings.selectedState.displayName} • ${settings.selectedState.lunarSystem.label}",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+          )
 
           Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -206,77 +191,34 @@ fun SettingsScreen(
             onUpdateSettings { it.copy(folderAppearanceOpen = !it.folderAppearanceOpen) }
           },
         ) {
-          Text(
-            text = "Theme",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-          )
+          SettingsSectionLabel(text = "Theme", modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             ThemePreference.entries.forEach { pref ->
-              val selected = settings.themePreference == pref
-              Surface(
+              OptionChip(
+                label = pref.label,
+                selected = settings.themePreference == pref,
                 onClick = { onUpdateSettings { it.copy(themePreference = pref) } },
-                shape = RoundedCornerShape(8.dp),
-                color =
-                  if (selected) MaterialTheme.colorScheme.primaryContainer
-                  else MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
-              ) {
-                Text(
-                  text =
-                    when (pref) {
-                      ThemePreference.SYSTEM -> "System"
-                      ThemePreference.LIGHT -> "Light"
-                      ThemePreference.DARK -> "Dark"
-                    },
-                  style = MaterialTheme.typography.labelMedium,
-                  fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                  color =
-                    if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                )
-              }
+                modifier = Modifier.weight(1f),
+              )
             }
           }
 
           Spacer(modifier = Modifier.height(12.dp))
-          Text(
-            text = "Color Intensity",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 6.dp),
-          )
+          SettingsSectionLabel(text = "Color Intensity", modifier = Modifier.padding(bottom = 6.dp))
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             ColorIntensity.entries.forEach { intensity ->
-              val selected = settings.colorIntensity == intensity
-              Surface(
+              OptionChip(
+                label = intensity.label,
+                selected = settings.colorIntensity == intensity,
                 onClick = { onUpdateSettings { it.copy(colorIntensity = intensity) } },
-                shape = RoundedCornerShape(8.dp),
-                color =
-                  if (selected) MaterialTheme.colorScheme.primaryContainer
-                  else MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.weight(1f).minimumInteractiveComponentSize(),
-              ) {
-                Text(
-                  text = intensity.label,
-                  style = MaterialTheme.typography.labelMedium,
-                  fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                  color =
-                    if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                )
-              }
+                modifier = Modifier.weight(1f),
+              )
             }
           }
 
@@ -288,13 +230,13 @@ fun SettingsScreen(
           ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
               Text(
-                text = "Show Panchang, Grahan & Vrats",
+                text = "Panchang",
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
               )
               Text(
-                text = "All daily timings & vrats (major events always shown)",
+                text = "Lagna, Grahan, Snan, Daan, Vrat, Muhurat",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -304,6 +246,7 @@ fun SettingsScreen(
               onCheckedChange = { checked ->
                 onUpdateSettings { it.copy(showPanchangObservances = checked) }
               },
+              modifier = Modifier.testTag("panchang_toggle"),
             )
           }
         }
@@ -318,22 +261,19 @@ fun SettingsScreen(
             onUpdateSettings { it.copy(folderAboutOpen = !it.folderAboutOpen) }
           },
         ) {
-          AboutInfoRow(label = "App Name", value = stringResource(R.string.app_name))
-          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-          AboutInfoRow(
-            label = "Version",
-            value = "${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-          )
-          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-          AboutInfoRow(label = "Supported OS", value = "Android 9.0 – 16 (API 28–36)")
-          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-          AboutInfoRow(label = "Year Range", value = "1980 – 2050")
-          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-          AboutInfoRow(label = "Mode", value = "100% Offline • No Background Service")
-          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-          AboutInfoRow(label = "Developer", value = stringResource(R.string.about_developer_name))
-          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-          AboutInfoRow(label = "Package", value = "com.soncalendar.vilson")
+          val aboutItems =
+            listOf(
+              "App Name" to stringResource(R.string.app_name),
+              "Version" to "${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+              "Year Range" to "1980 – 2050",
+              "Developer" to stringResource(R.string.about_developer_name),
+            )
+          aboutItems.forEachIndexed { index, (label, value) ->
+            if (index > 0) {
+              HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            }
+            AboutInfoRow(label = label, value = value)
+          }
         }
       }
     }
@@ -404,6 +344,45 @@ private fun SettingsFolderCard(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun SettingsSectionLabel(text: String, modifier: Modifier = Modifier) {
+  Text(
+    text = text,
+    style = MaterialTheme.typography.labelMedium,
+    color = MaterialTheme.colorScheme.primary,
+    fontWeight = FontWeight.Bold,
+    modifier = modifier,
+  )
+}
+
+@Composable
+private fun OptionChip(
+  label: String,
+  selected: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(8.dp),
+    color =
+      if (selected) MaterialTheme.colorScheme.primaryContainer
+      else MaterialTheme.colorScheme.surfaceVariant,
+    modifier = modifier.minimumInteractiveComponentSize(),
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelMedium,
+      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+      color =
+        if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+    )
   }
 }
 

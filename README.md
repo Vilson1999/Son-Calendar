@@ -9,6 +9,8 @@
   </tr>
 </table>
 
+**Developer:** Vilson Sonkar
+
 ---
 
 ## Screenshots

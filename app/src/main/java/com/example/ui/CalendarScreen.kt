@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -82,6 +81,7 @@ import com.example.model.IndianHoliday
 import com.example.model.PanchangDayInfo
 import com.example.model.ThemePreference
 import com.example.ui.theme.categoryAccentColor
+import com.example.ui.theme.isDarkThemeActive
 import com.example.ui.theme.resolveDayColorStyle
 import com.example.ui.theme.resolveWeekdayHeaderColors
 import java.time.LocalDate
@@ -105,12 +105,7 @@ fun CalendarScreen(
   onSelectDate: (LocalDate) -> Unit,
   onOpenSettings: () -> Unit,
 ) {
-  val isDark =
-    when (uiState.settings.themePreference) {
-      ThemePreference.SYSTEM -> isSystemInDarkTheme()
-      ThemePreference.LIGHT -> false
-      ThemePreference.DARK -> true
-    }
+  val isDark = isDarkThemeActive(uiState.settings.themePreference)
 
   val currentOnPreviousMonth by rememberUpdatedState(onPreviousMonth)
   val currentOnNextMonth by rememberUpdatedState(onNextMonth)
@@ -157,6 +152,29 @@ fun CalendarScreen(
       modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 14.dp)
     ) {
       val isWideLayout = maxWidth >= 700.dp
+      val calendarCard: @Composable () -> Unit = {
+        SingleMonthCalendarCard(
+          yearMonth = uiState.currentYearMonth,
+          selectedDate = uiState.selectedDate,
+          today = uiState.today,
+          holidaysByDate = uiState.holidaysByDate,
+          settings = uiState.settings,
+          isDark = isDark,
+          onSelectDate = onSelectDate,
+        )
+      }
+      val detailsList: @Composable (Modifier) -> Unit = { paneModifier ->
+        CalendarDetailsAndHolidaysList(
+          selectedDate = uiState.selectedDate,
+          selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
+          selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
+          showPanchang = uiState.settings.showPanchangObservances,
+          monthHolidays = uiState.monthHolidays,
+          isDark = isDark,
+          onSelectDate = onSelectDate,
+          modifier = paneModifier,
+        )
+      }
 
       if (isWideLayout) {
         Row(
@@ -167,53 +185,17 @@ fun CalendarScreen(
             modifier = Modifier.weight(1.15f).fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            SingleMonthCalendarCard(
-              yearMonth = uiState.currentYearMonth,
-              selectedDate = uiState.selectedDate,
-              today = uiState.today,
-              holidaysByDate = uiState.holidaysByDate,
-              settings = uiState.settings,
-              isDark = isDark,
-              onSelectDate = onSelectDate,
-            )
+            calendarCard()
           }
-
-          CalendarDetailsAndHolidaysList(
-            selectedDate = uiState.selectedDate,
-            selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
-            selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
-            showPanchang = uiState.settings.showPanchangObservances,
-            monthHolidays = uiState.monthHolidays,
-            isDark = isDark,
-            onSelectDate = onSelectDate,
-            modifier = Modifier.weight(0.95f).fillMaxHeight(),
-          )
+          detailsList(Modifier.weight(0.95f).fillMaxHeight())
         }
       } else {
         Column(
           modifier = Modifier.fillMaxSize(),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          SingleMonthCalendarCard(
-            yearMonth = uiState.currentYearMonth,
-            selectedDate = uiState.selectedDate,
-            today = uiState.today,
-            holidaysByDate = uiState.holidaysByDate,
-            settings = uiState.settings,
-            isDark = isDark,
-            onSelectDate = onSelectDate,
-          )
-
-          CalendarDetailsAndHolidaysList(
-            selectedDate = uiState.selectedDate,
-            selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
-            selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
-            showPanchang = uiState.settings.showPanchangObservances,
-            monthHolidays = uiState.monthHolidays,
-            isDark = isDark,
-            onSelectDate = onSelectDate,
-            modifier = Modifier.weight(1f),
-          )
+          calendarCard()
+          detailsList(Modifier.weight(1f))
         }
       }
     }
@@ -376,27 +358,9 @@ private fun MonthDropdownMenu(
     modifier = Modifier.heightIn(max = 360.dp).testTag("month_dropdown_menu"),
   ) {
     Month.entries.forEach { month ->
-      val isSelected = month.value == selectedMonth
-      DropdownMenuItem(
-        text = {
-          Text(
-            text = month.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color =
-              if (isSelected) MaterialTheme.colorScheme.primary
-              else MaterialTheme.colorScheme.onSurface,
-          )
-        },
-        trailingIcon = {
-          if (isSelected) {
-            Icon(
-              painter = painterResource(R.drawable.ic_check),
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(18.dp),
-            )
-          }
-        },
+      SelectorDropdownItem(
+        label = month.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
+        isSelected = month.value == selectedMonth,
         onClick = {
           onDismiss()
           onSelectMonth(month.value)
@@ -432,27 +396,9 @@ private fun YearDropdownMenu(
     modifier = Modifier.heightIn(max = 320.dp).testTag("year_dropdown_menu"),
   ) {
     selectableYears.forEach { year ->
-      val isSelected = year == selectedYear
-      DropdownMenuItem(
-        text = {
-          Text(
-            text = year.toString(),
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color =
-              if (isSelected) MaterialTheme.colorScheme.primary
-              else MaterialTheme.colorScheme.onSurface,
-          )
-        },
-        trailingIcon = {
-          if (isSelected) {
-            Icon(
-              painter = painterResource(R.drawable.ic_check),
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(18.dp),
-            )
-          }
-        },
+      SelectorDropdownItem(
+        label = year.toString(),
+        isSelected = year == selectedYear,
         onClick = {
           onDismiss()
           onSelectYear(year)
@@ -460,6 +406,36 @@ private fun YearDropdownMenu(
       )
     }
   }
+}
+
+@Composable
+private fun SelectorDropdownItem(
+  label: String,
+  isSelected: Boolean,
+  onClick: () -> Unit,
+) {
+  DropdownMenuItem(
+    text = {
+      Text(
+        text = label,
+        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+        color =
+          if (isSelected) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.onSurface,
+      )
+    },
+    trailingIcon = {
+      if (isSelected) {
+        Icon(
+          painter = painterResource(R.drawable.ic_check),
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(18.dp),
+        )
+      }
+    },
+    onClick = onClick,
+  )
 }
 
 @Composable
@@ -602,35 +578,25 @@ private fun DayCell(
       verticalArrangement = Arrangement.Center,
       modifier = Modifier.fillMaxSize().padding(2.dp),
     ) {
-      if (isToday) {
-        Box(
-          modifier =
-            Modifier.size(24.dp)
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.primary),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            text = date.dayOfMonth.toString(),
-            style =
-              MaterialTheme.typography.titleSmall.copy(
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-              ),
-            color = MaterialTheme.colorScheme.onPrimary,
-          )
-        }
-      } else {
+      val dateTextStyle =
+        MaterialTheme.typography.titleSmall.copy(
+          fontFamily = FontFamily.SansSerif,
+          fontSize = 14.sp,
+          fontWeight = FontWeight.Bold,
+        )
+      Box(
+        modifier =
+          if (isToday) {
+            Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+          } else {
+            Modifier
+          },
+        contentAlignment = Alignment.Center,
+      ) {
         Text(
           text = date.dayOfMonth.toString(),
-          style =
-            MaterialTheme.typography.titleSmall.copy(
-              fontFamily = FontFamily.SansSerif,
-              fontSize = 14.sp,
-              fontWeight = FontWeight.Bold,
-            ),
-          color = dateTextColor,
+          style = dateTextStyle,
+          color = if (isToday) MaterialTheme.colorScheme.onPrimary else dateTextColor,
         )
       }
 
@@ -679,7 +645,7 @@ private fun SelectedDayCard(
       BorderStroke(1.dp, (style?.accent ?: MaterialTheme.colorScheme.outline).copy(alpha = 0.35f)),
     modifier = Modifier.fillMaxWidth().testTag("selected_day_card"),
   ) {
-    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
       Text(
         text = selectedDate.format(dateFormatter),
         style = MaterialTheme.typography.labelMedium,
@@ -706,11 +672,11 @@ private fun SelectedDayCard(
       val dayFestivals =
         remember(holidays) { holidays.filter { it.category != HolidayCategory.PANCHANG } }
       if (dayFestivals.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         dayFestivals.forEachIndexed { idx, holiday ->
-          if (idx > 0) Spacer(modifier = Modifier.height(5.dp))
+          if (idx > 0) Spacer(modifier = Modifier.height(4.dp))
           Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -750,11 +716,11 @@ private fun SelectedDayCard(
             panchang.isImportantSnanDaan ||
             panchang.importantVratNote != null)
       ) {
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Column(
-          verticalArrangement = Arrangement.spacedBy(4.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
           modifier = Modifier.fillMaxWidth().testTag("panchang_timings"),
         ) {
           if (showPanchang || panchang.isImportantGrahan) {
@@ -839,9 +805,6 @@ private fun CalendarDetailsAndHolidaysList(
   onSelectDate: (LocalDate) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val monthFestivalsAndHolidays =
-    remember(monthHolidays) { monthHolidays.filter { it.category != HolidayCategory.PANCHANG } }
-
   LazyColumn(
     modifier = modifier.fillMaxWidth().testTag("month_holidays_list"),
     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -869,7 +832,7 @@ private fun CalendarDetailsAndHolidaysList(
           color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-          text = "${monthFestivalsAndHolidays.size}",
+          text = "${monthHolidays.size}",
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.primary,
           fontWeight = FontWeight.Bold,
@@ -877,9 +840,9 @@ private fun CalendarDetailsAndHolidaysList(
       }
     }
 
-    if (monthFestivalsAndHolidays.isNotEmpty()) {
+    if (monthHolidays.isNotEmpty()) {
       items(
-        items = monthFestivalsAndHolidays,
+        items = monthHolidays,
         key = { "${it.date}_${it.title}" },
       ) { holiday ->
         val style =
