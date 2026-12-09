@@ -30,7 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w412dp-h915dp")
 class ExampleRobolectricTest {
 
   @get:Rule val composeTestRule = createComposeRule()
@@ -184,7 +184,7 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("day_cell_2026-08-31").assertIsDisplayed()
     composeTestRule.onNodeWithTag("month_holidays_list").assertIsDisplayed()
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("panchang_timings").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("selected_state_pill").assertDoesNotExist()
     composeTestRule.onNodeWithText("VS 2083", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithText("August").assertIsDisplayed()
