@@ -4,9 +4,8 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -45,8 +44,8 @@ class ExampleRobolectricTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
     assertEquals("Son Calendar", appName)
-    assertEquals(2, BuildConfig.VERSION_CODE)
-    assertEquals("2.0.0", BuildConfig.VERSION_NAME)
+    assertEquals(3, BuildConfig.VERSION_CODE)
+    assertEquals("2.0.1", BuildConfig.VERSION_NAME)
   }
 
   @Test
@@ -254,11 +253,12 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
     composeTestRule.onNodeWithTag("panchang_timings").assertDoesNotExist()
-    composeTestRule.onNodeWithText("Gita Jayanti").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("month_holidays_list").performScrollToNode(hasText("Gita Jayanti"))
+    composeTestRule.onNodeWithText("Gita Jayanti").assertIsDisplayed()
   }
 
   @Test
-  fun `home shows very important panchang items even when showPanchangObservances is false`() {
+  fun `home hides daily panchang rows even on grahan day while keeping monthly holidays and festivals list`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val repo = IndianHolidayRepository(context)
     val ym = YearMonth.of(2026, 3)
@@ -294,10 +294,15 @@ class ExampleRobolectricTest {
     }
 
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
-    composeTestRule.onAllNodesWithText("Chandra Grahan", substring = true).onFirst().assertIsDisplayed()
-    composeTestRule.onNodeWithText("Purnima Vrat", substring = true).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Mangalvar Vrat", substring = true).assertDoesNotExist()
+    composeTestRule.onNodeWithTag("panchang_timings").assertDoesNotExist()
+    composeTestRule
+      .onNodeWithTag("month_holidays_list")
+      .performScrollToNode(hasText("Chandra Grahan", substring = true))
+    composeTestRule.onNodeWithText("Chandra Grahan", substring = true).assertIsDisplayed()
+    composeTestRule
+      .onNodeWithTag("month_holidays_list")
+      .performScrollToNode(hasText("Holi (Dhulandi)"))
+    composeTestRule.onNodeWithText("Holi (Dhulandi)").assertIsDisplayed()
   }
 
   @Test

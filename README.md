@@ -34,7 +34,7 @@
 ## Main Details
 
 **100% Offline Indian Vikram Samvat Calendar, Panchang & All-India Festival App (1980–2050)**  
-Version `2.0.0` • Android 9.0 – 16 (API 28–36) • Kotlin & Jetpack Compose
+Version `2.0.1` • Android 9.0 – 16 (API 28–36) • Kotlin & Jetpack Compose
 
 **Son Calendar** is a fast, lightweight, zero-permission offline Android calendar built around the **Indian Vikram Samvat Lunar Calendar** and **Pan-India Festivals**. It combines a classic vertical Sunday-to-Saturday Indian wall-calendar grid with a built-in astronomical Panchang engine spanning **1980 to 2050**.
 
@@ -74,7 +74,7 @@ Version `2.0.0` • Android 9.0 – 16 (API 28–36) • Kotlin & Jetpack Compos
 
 ### 5. Technical & Build Information
 - **App Name**: Son Calendar (`com.soncalendar.vilson`)
-- **Version**: `2.0.0` (Build `2`)
+- **Version**: `2.0.1` (Build `3`)
 - **Platform**: Android 9.0 (API 28) – Android 16 (API 36)
 - **Tech Stack**: Kotlin, Jetpack Compose, Material 3, StateFlow / ViewModel, R8 Full-Mode Shrinking
 - **Developer**: Vilson Sonkar

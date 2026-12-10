@@ -114,7 +114,6 @@ class IndianHolidayRepository(@Suppress("UNUSED_PARAMETER") private val context:
     combined.addAll(HinduPanchangEngine.computeMonthHolidays(yearMonth, settings.selectedState))
 
     return combined
-      .filter { settings.matches(it) }
       .distinctBy { it.date to it.title }
       .sortedWith(compareBy<IndianHoliday> { it.date }.thenBy { it.category.priority })
       .groupBy { it.date }

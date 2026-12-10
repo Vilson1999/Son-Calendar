@@ -707,15 +707,7 @@ private fun SelectedDayCard(
         }
       }
 
-      if (
-        panchang != null &&
-          (showPanchang ||
-            panchang.isImportantGrahan ||
-            panchang.importantMuhuratNote != null ||
-            panchang.isImportantLagna ||
-            panchang.isImportantSnanDaan ||
-            panchang.importantVratNote != null)
-      ) {
+      if (panchang != null && showPanchang) {
         Spacer(modifier = Modifier.height(6.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
         Spacer(modifier = Modifier.height(6.dp))
@@ -723,42 +715,28 @@ private fun SelectedDayCard(
           verticalArrangement = Arrangement.spacedBy(2.dp),
           modifier = Modifier.fillMaxWidth().testTag("panchang_timings"),
         ) {
-          if (showPanchang || panchang.isImportantGrahan) {
-            PanchangTimingRow(
-              label = "Grahan",
-              value = panchang.grahanNote ?: "None",
-              highlight = panchang.grahanNote != null,
-            )
-          }
-          if (showPanchang || panchang.importantMuhuratNote != null) {
-            PanchangTimingRow(
-              label = "Muhurat",
-              value =
-                if (showPanchang) {
-                  "Abhijit ${panchang.abhijitMuhurat} • Brahma ${panchang.brahmaMuhurat} • Rahu ${panchang.rahuKaal}"
-                } else {
-                  panchang.importantMuhuratNote!!
-                },
-            )
-          }
-          if (showPanchang || panchang.isImportantLagna) {
-            PanchangTimingRow(
-              label = "Lagna",
-              value = "${panchang.udayaLagna} • ${panchang.lagnaMuhuratNote}",
-            )
-          }
-          if (showPanchang || panchang.isImportantSnanDaan) {
-            PanchangTimingRow(
-              label = "Snan/Daan",
-              value = panchang.snanDaanNote,
-            )
-          }
-          if (showPanchang || panchang.importantVratNote != null) {
-            PanchangTimingRow(
-              label = "Vrat",
-              value = if (showPanchang) panchang.vratNote else panchang.importantVratNote!!,
-            )
-          }
+          PanchangTimingRow(
+            label = "Grahan",
+            value = panchang.grahanNote ?: "None",
+            highlight = panchang.grahanNote != null,
+          )
+          PanchangTimingRow(
+            label = "Muhurat",
+            value =
+              "Abhijit ${panchang.abhijitMuhurat} • Brahma ${panchang.brahmaMuhurat} • Rahu ${panchang.rahuKaal}",
+          )
+          PanchangTimingRow(
+            label = "Lagna",
+            value = "${panchang.udayaLagna} • ${panchang.lagnaMuhuratNote}",
+          )
+          PanchangTimingRow(
+            label = "Snan/Daan",
+            value = panchang.snanDaanNote,
+          )
+          PanchangTimingRow(
+            label = "Vrat",
+            value = panchang.vratNote,
+          )
         }
       }
     }

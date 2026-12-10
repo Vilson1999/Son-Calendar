@@ -30,9 +30,9 @@ class SettingsRepository(context: Context) {
       if (prefs.contains(Keys.LAST_VIEWED_MONTH)) prefs.getInt(Keys.LAST_VIEWED_MONTH, 0) else null
 
     return CalendarSettings(
-      themePreference = readEnum(Keys.THEME_PREFERENCE, ThemePreference.SYSTEM),
-      colorIntensity = readEnum(Keys.COLOR_INTENSITY, ColorIntensity.VIVID),
-      selectedState = readEnum(Keys.SELECTED_STATE, IndiaState.UTTAR_PRADESH),
+      themePreference = readEnum(Keys.THEME_PREFERENCE, ThemePreference.entries, ThemePreference.SYSTEM),
+      colorIntensity = readEnum(Keys.COLOR_INTENSITY, ColorIntensity.entries, ColorIntensity.VIVID),
+      selectedState = readEnum(Keys.SELECTED_STATE, IndiaState.entries, IndiaState.UTTAR_PRADESH),
       showPanchangObservances = prefs.getBoolean(Keys.SHOW_PANCHANG, true),
       lastViewedYear = savedYear,
       lastViewedMonth = savedMonth,
@@ -42,9 +42,9 @@ class SettingsRepository(context: Context) {
     )
   }
 
-  private inline fun <reified T : Enum<T>> readEnum(key: String, default: T): T {
+  private fun <T : Enum<T>> readEnum(key: String, entries: List<T>, default: T): T {
     val raw = prefs.getString(key, null) ?: return default
-    return enumValues<T>().firstOrNull { it.name == raw } ?: default
+    return entries.firstOrNull { it.name == raw } ?: default
   }
 
   fun saveSettings(settings: CalendarSettings) {

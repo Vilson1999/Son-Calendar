@@ -103,11 +103,6 @@ data class PanchangDayInfo(
   val snanDaanNote: String = "",
   val vratNote: String = "",
   val grahanNote: String? = null,
-  val isImportantGrahan: Boolean = false,
-  val importantMuhuratNote: String? = null,
-  val isImportantLagna: Boolean = false,
-  val isImportantSnanDaan: Boolean = false,
-  val importantVratNote: String? = null,
 )
 
 data class CalendarSettings(
@@ -120,13 +115,4 @@ data class CalendarSettings(
   val folderStateAreaOpen: Boolean = true,
   val folderAppearanceOpen: Boolean = true,
   val folderAboutOpen: Boolean = false,
-) {
-  /**
-   * Festivals and holidays always show from All India.
-   * When Panchang & Vrats toggle is off, very important Grahan events remain visible.
-   */
-  fun matches(holiday: IndianHoliday): Boolean =
-    showPanchangObservances ||
-      holiday.category != HolidayCategory.PANCHANG ||
-      "Grahan" in holiday.title
-}
+)

@@ -62,30 +62,22 @@ jobs:
         id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          SECRET_STORE_PASS: ${{ secrets.STORE_PASSWORD }}
-          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
         run: |
-          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
-            echo "store_password=${SECRET_STORE_PASS}" >> "$GITHUB_ENV"
-            echo "key_password=${SECRET_KEY_PASS}" >> "$GITHUB_ENV"
-          else
-            FALLBACK_PASS="utsavrelease2026"
-            keytool -genkeypair -v \
-              -keystore "$KEYSTORE_FILE" \
-              -storetype PKCS12 \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -alias upload \
-              -storepass "$FALLBACK_PASS" \
-              -keypass "$FALLBACK_PASS" \
-              -dname "CN=Son Calendar, O=Vilson Sonkar, L=India, C=IN"
-            echo "store_password=${FALLBACK_PASS}" >> "$GITHUB_ENV"
-            echo "key_password=${FALLBACK_PASS}" >> "$GITHUB_ENV"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_STORE_PASSWORD" ]; then
+            echo "::error::Missing required GitHub signing secrets (KEYSTORE_BASE64, KEY_ALIAS, KEY_PASSWORD, KEY_STORE_PASSWORD)."
+            exit 1
           fi
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
+          keytool -list -keystore "$KEYSTORE_FILE" -storepass "$KEY_STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
           echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_STORE_PASSWORD=$KEY_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=$KEY_STORE_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Extract Version & Release Tag
         id: version
@@ -98,24 +90,17 @@ jobs:
             echo "tag=v${VERSION}-b${{ github.run_number }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build Compressed Release APKs (Arm64, Armv7, Universal) & Debug APK
-        env:
-          STORE_PASSWORD: ${{ env.store_password }}
-          KEY_PASSWORD: ${{ env.key_password }}
-        run: |
-          ./gradlew assembleRelease -PabiSplits=true
-          ./gradlew assembleDebug
+      - name: Build Compressed Release APKs (Arm64, Armv7, Universal)
+        run: ./gradlew assembleRelease -PabiSplits=true
 
-      - name: Collect APKs for Release
+      - name: Collect Release APKs
         run: |
           mkdir -p release-apks
           REL_DIR="app/build/outputs/apk/release"
-          DBG_DIR="app/build/outputs/apk/debug"
           VER="${{ steps.version.outputs.name }}"
-          cp "$REL_DIR/app-arm64-v8a-release.apk" "release-apks/Son-Calendar-v${VER}-arm64-v8a.apk"
-          cp "$REL_DIR/app-armeabi-v7a-release.apk" "release-apks/Son-Calendar-v${VER}-armeabi-v7a.apk"
-          cp "$REL_DIR/app-universal-release.apk" "release-apks/Son-Calendar-v${VER}-universal.apk"
-          cp "$DBG_DIR/app-debug.apk" "release-apks/Son-Calendar-v${VER}-debug.apk"
+          cp "$REL_DIR/app-arm64-v8a-release.apk" "release-apks/Son-Calendar-${VER}-Arm64.apk"
+          cp "$REL_DIR/app-armeabi-v7a-release.apk" "release-apks/Son-Calendar-${VER}-Arm.apk"
+          cp "$REL_DIR/app-universal-release.apk" "release-apks/Son-Calendar-${VER}-universal.apk"
           ls -lh release-apks/
 
       - name: Upload Build Artifacts

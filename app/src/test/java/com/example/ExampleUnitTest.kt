@@ -26,30 +26,11 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun festivals_and_holidays_always_match_all_india_regardless_of_state() {
-    val northHoliday =
-      IndianHoliday(
-        date = LocalDate.of(2026, 1, 13),
-        title = "Lohri",
-        category = HolidayCategory.REGIONAL,
-        region = IndiaRegion.NORTH,
-        stateTag = "Punjab & North India",
-        summary = "Harvest bonfire",
-      )
-    val southHoliday =
-      IndianHoliday(
-        date = LocalDate.of(2026, 1, 15),
-        title = "Mattu Pongal",
-        category = HolidayCategory.REGIONAL,
-        region = IndiaRegion.SOUTH,
-        stateTag = "Tamil Nadu",
-        summary = "Pongal",
-      )
-
+  fun panchang_holidays_show_all_india_for_every_state() {
     IndiaState.entries.forEach { state ->
-      val settings = CalendarSettings(selectedState = state)
-      assertTrue(settings.matches(northHoliday))
-      assertTrue(settings.matches(southHoliday))
+      val janHolidays = HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 1), state)
+      assertTrue(janHolidays.any { it.title == "Lohri" })
+      assertTrue(janHolidays.any { "Mattu Pongal" in it.title })
     }
   }
 
@@ -91,61 +72,13 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun important_panchang_events_marked_while_ordinary_day_has_none() {
-    val ordinaryDay =
-      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 12, 9), IndiaState.UTTAR_PRADESH)
-    assertEquals(false, ordinaryDay.isImportantGrahan)
-    assertEquals(null, ordinaryDay.importantMuhuratNote)
-    assertEquals(false, ordinaryDay.isImportantLagna)
-    assertEquals(false, ordinaryDay.isImportantSnanDaan)
-    assertEquals(null, ordinaryDay.importantVratNote)
-
-    // Very important Grahan + Purnima Snan/Daan + Purnima Vrat
-    val grahanPurnima =
-      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 3, 3), IndiaState.WEST_BENGAL)
-    assertTrue(grahanPurnima.isImportantGrahan)
-    assertTrue(grahanPurnima.isImportantSnanDaan)
-    assertTrue(grahanPurnima.importantVratNote?.contains("Purnima Vrat") == true)
-
-    // Very important Ekadashi Snan/Daan + Ekadashi Vrat (Dec 20, 2026)
-    val ekadashiDay =
-      HinduPanchangEngine.computePanchang(LocalDate.of(2026, 12, 20), IndiaState.UTTAR_PRADESH)
-    assertTrue(ekadashiDay.isImportantSnanDaan)
-    assertTrue(ekadashiDay.importantVratNote?.contains("Ekadashi") == true)
-
-    // Very important Muhurat & Lagna festival (Akshaya Tritiya, April 2026)
-    val akshayaDate =
-      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 4), IndiaState.UTTAR_PRADESH)
-        .first { "Akshaya Tritiya" in it.title }
-        .date
-    val akshayaDay =
-      HinduPanchangEngine.computePanchang(akshayaDate, IndiaState.UTTAR_PRADESH)
-    assertTrue(akshayaDay.importantMuhuratNote != null)
-    assertTrue(akshayaDay.isImportantLagna)
-    assertTrue(akshayaDay.isImportantSnanDaan)
-
-    // Toggle off hides routine Panchang items in monthly list but keeps Grahan
+  fun panchang_toggle_off_keeps_settings_flag_false_for_daily_card_only() {
     val toggleOff = CalendarSettings(showPanchangObservances = false)
-    val grahanHoliday =
-      IndianHoliday(
-        date = LocalDate.of(2026, 3, 3),
-        title = "Chandra Grahan",
-        category = HolidayCategory.PANCHANG,
-        region = IndiaRegion.ALL_INDIA,
-        stateTag = "West Bengal",
-        summary = "Lunar Eclipse",
-      )
-    val routinePanchang =
-      IndianHoliday(
-        date = LocalDate.of(2026, 12, 20),
-        title = "Mokshada Ekadashi",
-        category = HolidayCategory.PANCHANG,
-        region = IndiaRegion.ALL_INDIA,
-        stateTag = "Uttar Pradesh",
-        summary = "Ekadashi",
-      )
-    assertTrue(toggleOff.matches(grahanHoliday))
-    assertEquals(false, toggleOff.matches(routinePanchang))
+    assertEquals(false, toggleOff.showPanchangObservances)
+    val marchHolidays =
+      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 3), IndiaState.WEST_BENGAL)
+    assertTrue(marchHolidays.any { "Grahan" in it.title })
+    assertTrue(marchHolidays.any { "Holi" in it.title })
   }
 
   @Test
@@ -207,5 +140,20 @@ class ExampleUnitTest {
     assertTrue("Expected Vivah Panchami in Dec 2026", dec2026.any { it.title == "Vivah Panchami" })
     assertTrue("Expected Gita Jayanti in Dec 2026", dec2026.any { it.title == "Gita Jayanti" })
     assertTrue("Expected Dattatreya Jayanti in Dec 2026", dec2026.any { it.title == "Dattatreya Jayanti" })
+  }
+
+  @Test
+  fun startup_dates_and_all_states_compute_without_errors() {
+    val dates = listOf(LocalDate.now(), LocalDate.of(1980, 1, 1), LocalDate.of(2026, 12, 10), LocalDate.of(2050, 12, 31))
+    dates.forEach { date ->
+      IndiaState.entries.forEach { state ->
+        val info = HinduPanchangEngine.computePanchang(date, state)
+        assertTrue(info.tithiName.isNotBlank())
+        assertTrue(info.nakshatraName.isNotBlank())
+        assertTrue(info.udayaLagna.isNotBlank())
+      }
+      val holidays = HinduPanchangEngine.computeMonthHolidays(YearMonth.from(date), IndiaState.UTTAR_PRADESH)
+      assertTrue(holidays.distinctBy { it.date to it.title }.size == holidays.size)
+    }
   }
 }

@@ -2,6 +2,11 @@
 -allowaccessmodification
 -repackageclasses 'o'
 
+# Ensure AndroidViewModelFactory reflective constructor lookup always succeeds
+-keepclassmembers class com.example.ui.CalendarViewModel {
+    <init>(android.app.Application);
+}
+
 # Strip debug/verbose logging in release builds to reduce APK size
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
