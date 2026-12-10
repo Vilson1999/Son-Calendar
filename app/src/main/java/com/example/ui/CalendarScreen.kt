@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -512,8 +513,8 @@ private fun SingleMonthCalendarCard(
                     style =
                       MaterialTheme.typography.titleSmall.copy(
                         fontFamily = FontFamily.SansSerif,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
                         fontWeight = FontWeight.Bold,
                       ),
                     color = headerColors.text,
@@ -599,13 +600,14 @@ private fun DayCell(
       val dateTextStyle =
         MaterialTheme.typography.titleSmall.copy(
           fontFamily = FontFamily.SansSerif,
-          fontSize = 14.sp,
+          fontSize = 16.sp,
+          lineHeight = 20.sp,
           fontWeight = FontWeight.Bold,
         )
       Box(
         modifier =
           if (isToday) {
-            Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+            Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
           } else {
             Modifier
           },
@@ -875,25 +877,41 @@ private fun CalendarDetailsAndHolidaysList(
             ),
           modifier = Modifier.fillMaxWidth().testTag("holiday_date_card_$date"),
         ) {
+          val hasMultiple = dayHolidays.size > 1
           Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment =
-              if (dayHolidays.size > 1) Alignment.Top else Alignment.CenterVertically,
+            modifier =
+              Modifier.fillMaxWidth()
+                .then(if (hasMultiple) Modifier.height(IntrinsicSize.Min) else Modifier)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             Surface(
               shape = RoundedCornerShape(8.dp),
               color = style?.badgeBackground ?: MaterialTheme.colorScheme.surfaceVariant,
-              modifier = Modifier.size(width = 46.dp, height = 46.dp),
+              modifier =
+                if (hasMultiple) {
+                  Modifier.width(46.dp)
+                    .fillMaxHeight()
+                    .heightIn(min = 46.dp)
+                    .testTag("holiday_date_badge_$date")
+                } else {
+                  Modifier.size(width = 46.dp, height = 46.dp)
+                    .testTag("holiday_date_badge_$date")
+                },
             ) {
               Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxSize(),
               ) {
                 Text(
                   text = date.dayOfMonth.toString(),
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.Bold,
+                  style =
+                    MaterialTheme.typography.titleMedium.copy(
+                      fontSize = 16.sp,
+                      fontWeight = FontWeight.Bold,
+                    ),
                   color = style?.dateText ?: MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -901,8 +919,11 @@ private fun CalendarDetailsAndHolidaysList(
                     date.dayOfWeek
                       .getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
                       .uppercase(Locale.ENGLISH),
-                  style = MaterialTheme.typography.labelSmall,
-                  fontSize = 10.sp,
+                  style =
+                    MaterialTheme.typography.labelSmall.copy(
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Bold,
+                    ),
                   color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }

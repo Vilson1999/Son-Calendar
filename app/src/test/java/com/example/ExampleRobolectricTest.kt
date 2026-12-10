@@ -48,8 +48,8 @@ class ExampleRobolectricTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
     assertEquals("Son Calendar", appName)
-    assertEquals(3, BuildConfig.VERSION_CODE)
-    assertEquals("2.0.1", BuildConfig.VERSION_NAME)
+    assertTrue(BuildConfig.VERSION_CODE >= 4)
+    assertTrue(BuildConfig.VERSION_NAME.matches(Regex("""\d+\.\d+\.\d+""")))
   }
 
   @Test
@@ -178,7 +178,8 @@ class ExampleRobolectricTest {
     val repo = IndianHolidayRepository(context)
     // August 2026 starts on Saturday and spans 6 weeks (Aug 1 and Aug 31 must both be visible)
     val ym = YearMonth.of(2026, 8)
-    val settings = CalendarSettings(selectedState = IndiaState.MAHARASHTRA)
+    val settings =
+      CalendarSettings(selectedState = IndiaState.MAHARASHTRA, showPanchangObservances = true)
     val holidaysMap = repo.getHolidaysForMonth(ym, settings)
     val panchangMap = repo.getPanchangForMonth(ym, settings.selectedState)
 
@@ -379,6 +380,20 @@ class ExampleRobolectricTest {
         hasText("Indian Navy Day", substring = true)
           .and(hasText("Rama Ekadashi", substring = true))
       )
+    val dec4CardBounds =
+      composeTestRule.onNodeWithTag("holiday_date_card_2026-12-04").fetchSemanticsNode().boundsInRoot
+    val dec4BadgeBounds =
+      composeTestRule
+        .onNodeWithTag("holiday_date_badge_2026-12-04", useUnmergedTree = true)
+        .fetchSemanticsNode()
+        .boundsInRoot
+    assertTrue(
+      "Expected multi-item date badge height (${dec4BadgeBounds.height}) to exceed 46dp",
+      dec4BadgeBounds.height > dec4BadgeBounds.width * 1.3f,
+    )
+    val cardCenterY = (dec4CardBounds.top + dec4CardBounds.bottom) / 2f
+    val badgeCenterY = (dec4BadgeBounds.top + dec4BadgeBounds.bottom) / 2f
+    assertEquals(cardCenterY, badgeCenterY, 4f)
 
     // Dec 25 has two observances grouped inside ONE card
     composeTestRule

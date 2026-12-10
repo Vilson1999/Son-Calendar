@@ -19,6 +19,7 @@ class ExampleUnitTest {
   @Test
   fun default_state_is_uttar_pradesh_and_all_28_states_exist() {
     assertEquals(IndiaState.UTTAR_PRADESH, CalendarSettings().selectedState)
+    assertEquals(false, CalendarSettings().showPanchangObservances)
     assertEquals(28, IndiaState.entries.size)
     assertEquals(28, IndiaState.entries.map { it.code }.toSet().size)
     assertEquals(28, IndiaState.entries.map { it.displayName }.toSet().size)

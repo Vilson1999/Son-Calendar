@@ -25,7 +25,7 @@ class SettingsRepository(context: Context) {
       themePreference = readEnum(Keys.THEME_PREFERENCE, ThemePreference.entries, ThemePreference.SYSTEM),
       colorIntensity = readEnum(Keys.COLOR_INTENSITY, ColorIntensity.entries, ColorIntensity.VIVID),
       selectedState = readEnum(Keys.SELECTED_STATE, IndiaState.entries, IndiaState.UTTAR_PRADESH),
-      showPanchangObservances = prefs.getBoolean(Keys.SHOW_PANCHANG, true),
+      showPanchangObservances = prefs.getBoolean(Keys.SHOW_PANCHANG, false),
       folderStateAreaOpen = prefs.getBoolean(Keys.FOLDER_STATE_AREA_OPEN, true),
       folderAppearanceOpen = prefs.getBoolean(Keys.FOLDER_APPEARANCE_OPEN, true),
     )

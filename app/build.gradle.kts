@@ -14,8 +14,8 @@ android {
     applicationId = "com.soncalendar.vilson"
     minSdk = 28
     targetSdk = 36
-    versionCode = 3
-    versionName = "2.0.1"
+    versionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 4
+    versionName = providers.gradleProperty("appVersionName").orNull ?: "2.0.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
