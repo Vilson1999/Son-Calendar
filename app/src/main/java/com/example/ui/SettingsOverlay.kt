@@ -3,18 +3,24 @@ package com.example.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +55,7 @@ import com.example.model.CalendarSettings
 import com.example.model.ColorIntensity
 import com.example.model.IndiaState
 import com.example.model.ThemePreference
+import com.example.ui.theme.LauncherIconBackdrop
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +97,7 @@ fun SettingsScreen(
         },
       )
     },
+    bottomBar = { SettingsAppFooter() },
   ) { innerPadding ->
     LazyColumn(
       modifier = Modifier.fillMaxSize().padding(innerPadding).testTag("settings_list"),
@@ -251,31 +261,6 @@ fun SettingsScreen(
           }
         }
       }
-
-      item {
-        SettingsFolderCard(
-          title = stringResource(R.string.folder_about),
-          isExpanded = settings.folderAboutOpen,
-          testTag = "folder_about",
-          onToggleExpand = {
-            onUpdateSettings { it.copy(folderAboutOpen = !it.folderAboutOpen) }
-          },
-        ) {
-          val aboutItems =
-            listOf(
-              "App Name" to stringResource(R.string.app_name),
-              "Version" to "${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-              "Year Range" to "1980 – 2050",
-              "Developer" to stringResource(R.string.about_developer_name),
-            )
-          aboutItems.forEachIndexed { index, (label, value) ->
-            if (index > 0) {
-              HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-            }
-            AboutInfoRow(label = label, value = value)
-          }
-        }
-      }
     }
   }
 }
@@ -387,22 +372,71 @@ private fun OptionChip(
 }
 
 @Composable
-private fun AboutInfoRow(label: String, value: String) {
-  Row(
-    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
+private fun SettingsAppFooter() {
+  Surface(
+    color = MaterialTheme.colorScheme.surface,
+    modifier = Modifier.fillMaxWidth().testTag("settings_app_footer"),
   ) {
-    Text(
-      text = label,
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(
-      text = value,
-      style = MaterialTheme.typography.bodyLarge,
-      fontWeight = FontWeight.Medium,
-      color = MaterialTheme.colorScheme.onSurface,
-    )
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .windowInsetsPadding(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+          )
+    ) {
+      HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Surface(
+          shape = RoundedCornerShape(12.dp),
+          color = LauncherIconBackdrop,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+          modifier = Modifier.size(46.dp).testTag("settings_footer_app_icon"),
+        ) {
+          Box(contentAlignment = Alignment.Center) {
+            Image(
+              painter = painterResource(R.drawable.utsav_calendar_icon_1796712604253),
+              contentDescription = stringResource(R.string.app_name),
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)),
+            )
+          }
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("settings_footer_app_name"),
+          )
+          Text(
+            text = stringResource(R.string.about_developer_name),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("settings_footer_developer_name"),
+          )
+        }
+
+        Surface(
+          shape = RoundedCornerShape(8.dp),
+          color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+          Text(
+            text = "v${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier =
+              Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                .testTag("settings_footer_app_version"),
+          )
+        }
+      }
+    }
   }
 }

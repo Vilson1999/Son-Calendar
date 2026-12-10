@@ -156,4 +156,18 @@ class ExampleUnitTest {
       assertTrue(holidays.distinctBy { it.date to it.title }.size == holidays.size)
     }
   }
+
+  @Test
+  fun dec_2026_same_day_festivals_group_cleanly() {
+    val decHolidays =
+      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 12), IndiaState.UTTAR_PRADESH)
+    val grouped = decHolidays.groupBy { it.date }
+    val dec4Titles = grouped[LocalDate.of(2026, 12, 4)].orEmpty().map { it.title }
+    assertTrue("Expected Rama Ekadashi on 2026-12-04", "Rama Ekadashi" in dec4Titles)
+
+    val janHolidays =
+      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 1), IndiaState.TAMIL_NADU)
+    val janGrouped = janHolidays.groupBy { it.date }
+    assertTrue("Expected grouped entries to preserve total count", janGrouped.values.sumOf { it.size } == janHolidays.size)
+  }
 }

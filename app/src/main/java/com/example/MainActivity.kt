@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
               onSelectYear = viewModel::selectYear,
               onPreviousMonth = viewModel::previousMonth,
               onNextMonth = viewModel::nextMonth,
-              onGoToToday = viewModel::goToToday,
+              onTogglePanchang = viewModel::togglePanchang,
               onSelectDate = viewModel::selectDate,
               onOpenSettings = viewModel::openSettings,
             )

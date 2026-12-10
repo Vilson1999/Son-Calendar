@@ -14,31 +14,20 @@ class SettingsRepository(context: Context) {
     const val COLOR_INTENSITY = "color_intensity"
     const val SELECTED_STATE = "selected_state"
     const val SHOW_PANCHANG = "show_panchang_observances"
-    const val LAST_VIEWED_YEAR = "last_viewed_year"
-    const val LAST_VIEWED_MONTH = "last_viewed_month"
     const val FOLDER_STATE_AREA_OPEN = "folder_state_area_open"
     const val FOLDER_APPEARANCE_OPEN = "folder_appearance_open"
-    const val FOLDER_ABOUT_OPEN = "folder_about_open"
   }
 
   private val prefs = context.getSharedPreferences(Keys.PREFS_NAME, Context.MODE_PRIVATE)
 
   fun readSettings(): CalendarSettings {
-    val savedYear =
-      if (prefs.contains(Keys.LAST_VIEWED_YEAR)) prefs.getInt(Keys.LAST_VIEWED_YEAR, 0) else null
-    val savedMonth =
-      if (prefs.contains(Keys.LAST_VIEWED_MONTH)) prefs.getInt(Keys.LAST_VIEWED_MONTH, 0) else null
-
     return CalendarSettings(
       themePreference = readEnum(Keys.THEME_PREFERENCE, ThemePreference.entries, ThemePreference.SYSTEM),
       colorIntensity = readEnum(Keys.COLOR_INTENSITY, ColorIntensity.entries, ColorIntensity.VIVID),
       selectedState = readEnum(Keys.SELECTED_STATE, IndiaState.entries, IndiaState.UTTAR_PRADESH),
       showPanchangObservances = prefs.getBoolean(Keys.SHOW_PANCHANG, true),
-      lastViewedYear = savedYear,
-      lastViewedMonth = savedMonth,
       folderStateAreaOpen = prefs.getBoolean(Keys.FOLDER_STATE_AREA_OPEN, true),
       folderAppearanceOpen = prefs.getBoolean(Keys.FOLDER_APPEARANCE_OPEN, true),
-      folderAboutOpen = prefs.getBoolean(Keys.FOLDER_ABOUT_OPEN, false),
     )
   }
 
@@ -55,19 +44,6 @@ class SettingsRepository(context: Context) {
       putBoolean(Keys.SHOW_PANCHANG, settings.showPanchangObservances)
       putBoolean(Keys.FOLDER_STATE_AREA_OPEN, settings.folderStateAreaOpen)
       putBoolean(Keys.FOLDER_APPEARANCE_OPEN, settings.folderAppearanceOpen)
-      putBoolean(Keys.FOLDER_ABOUT_OPEN, settings.folderAboutOpen)
-      if (settings.lastViewedYear != null && settings.lastViewedMonth != null) {
-        putInt(Keys.LAST_VIEWED_YEAR, settings.lastViewedYear)
-        putInt(Keys.LAST_VIEWED_MONTH, settings.lastViewedMonth)
-      }
-      apply()
-    }
-  }
-
-  fun saveLastViewedMonth(year: Int, month: Int) {
-    prefs.edit().apply {
-      putInt(Keys.LAST_VIEWED_YEAR, year)
-      putInt(Keys.LAST_VIEWED_MONTH, month)
       apply()
     }
   }

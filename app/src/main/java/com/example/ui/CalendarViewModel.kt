@@ -49,16 +49,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     viewModelScope.launch {
       val savedSettings = settingsRepository.readSettings()
       val today = LocalDate.now()
-      val rawInitialYm =
-        if (savedSettings.lastViewedYear != null && savedSettings.lastViewedMonth != null) {
-          runCatching {
-              YearMonth.of(savedSettings.lastViewedYear, savedSettings.lastViewedMonth)
-            }
-            .getOrDefault(YearMonth.from(today))
-        } else {
-          YearMonth.from(today)
-        }
-      val initialYm = clampYearMonth(rawInitialYm)
+      val initialYm = clampYearMonth(YearMonth.from(today))
       val initialSelected =
         if (YearMonth.from(today) == initialYm) today else initialYm.atDay(1)
       val (holidaysMap, panchangMap) = loadMonthData(initialYm, savedSettings)
@@ -101,11 +92,8 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     }
   }
 
-  fun goToToday() {
-    val today = LocalDate.now()
-    val ym = clampYearMonth(YearMonth.from(today))
-    val preferred = if (YearMonth.from(today) == ym) today else ym.atDay(1)
-    navigateToYearMonth(ym, preferredDate = preferred)
+  fun togglePanchang() {
+    updateSettings { it.copy(showPanchangObservances = !it.showPanchangObservances) }
   }
 
   fun selectDate(date: LocalDate) {
@@ -134,17 +122,14 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
           monthHolidays = flattenSorted(updatedMap),
         )
       }
-      settingsRepository.saveSettings(
-        updatedSettings.copy(lastViewedYear = ym.year, lastViewedMonth = ym.monthValue)
-      )
+      settingsRepository.saveSettings(updatedSettings)
     }
   }
 
   fun saveStateBeforeExit() {
     val state = _uiState.value
     if (!state.isInitialized) return
-    val ym = state.currentYearMonth
-    settingsRepository.saveLastViewedMonth(ym.year, ym.monthValue)
+    settingsRepository.saveSettings(state.settings)
   }
 
   private fun navigateToYearMonth(
@@ -170,7 +155,6 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
           monthHolidays = flattenSorted(holidaysMap),
         )
       }
-      settingsRepository.saveLastViewedMonth(clampedYm.year, clampedYm.monthValue)
     }
   }
 

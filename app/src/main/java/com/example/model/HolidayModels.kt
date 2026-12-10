@@ -110,9 +110,6 @@ data class CalendarSettings(
   val colorIntensity: ColorIntensity = ColorIntensity.VIVID,
   val selectedState: IndiaState = IndiaState.UTTAR_PRADESH,
   val showPanchangObservances: Boolean = true,
-  val lastViewedYear: Int? = null,
-  val lastViewedMonth: Int? = null,
   val folderStateAreaOpen: Boolean = true,
   val folderAppearanceOpen: Boolean = true,
-  val folderAboutOpen: Boolean = false,
 )

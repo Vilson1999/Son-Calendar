@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Son Calendar</string>
     <string name="app_label">calendar</string>
-    <string name="action_today">Today</string>
+    <string name="action_toggle_panchang">Toggle Panchang</string>
     <string name="action_select_month">Select month</string>
     <string name="action_select_year">Select year</string>
     <string name="action_settings">Settings</string>
@@ -9,7 +9,6 @@
     <string name="settings_title">Calendar Settings</string>
     <string name="folder_state_area">State &amp; Panchang Area (28 States)</string>
     <string name="folder_appearance">Appearance &amp; Panchang</string>
-    <string name="folder_about">About</string>
     <string name="about_developer_name">Vilson Sonkar</string>
     <string name="festivals_and_holidays">All India Festivals &amp; Holidays</string>
 </resources>

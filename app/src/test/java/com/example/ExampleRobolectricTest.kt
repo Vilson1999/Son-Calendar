@@ -1,6 +1,10 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -155,6 +159,17 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("panchang_toggle").assertIsDisplayed()
     composeTestRule.onNodeWithText("Panchang").assertIsDisplayed()
     composeTestRule.onNodeWithText("Lagna, Grahan, Snan, Daan, Vrat, Muhurat").assertIsDisplayed()
+
+    // About folder menu is removed and replaced by the bottom app info footer
+    composeTestRule.onNodeWithTag("folder_about").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("settings_app_footer").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_footer_app_icon").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_footer_app_name").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Son Calendar").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_footer_developer_name").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Vilson Sonkar").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_footer_app_version").assertIsDisplayed()
+    composeTestRule.onNodeWithText("v${BuildConfig.VERSION_NAME}").assertIsDisplayed()
   }
 
   @Test
@@ -186,7 +201,7 @@ class ExampleRobolectricTest {
           onSelectYear = {},
           onPreviousMonth = {},
           onNextMonth = {},
-          onGoToToday = {},
+          onTogglePanchang = {},
           onSelectDate = {},
           onOpenSettings = {},
         )
@@ -205,8 +220,8 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("day_cell_2026-08-31").assertIsDisplayed()
     composeTestRule.onNodeWithTag("month_holidays_list").assertIsDisplayed()
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("vikram_samvat_date").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Vikram Samvat 2083", substring = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("panchang_lunar_date").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Vikram Samvat", substring = true).assertDoesNotExist()
     composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("selected_state_pill").assertDoesNotExist()
     composeTestRule.onNodeWithText("August").assertIsDisplayed()
@@ -244,7 +259,7 @@ class ExampleRobolectricTest {
           onSelectYear = {},
           onPreviousMonth = {},
           onNextMonth = {},
-          onGoToToday = {},
+          onTogglePanchang = {},
           onSelectDate = {},
           onOpenSettings = {},
         )
@@ -286,7 +301,7 @@ class ExampleRobolectricTest {
           onSelectYear = {},
           onPreviousMonth = {},
           onNextMonth = {},
-          onGoToToday = {},
+          onTogglePanchang = {},
           onSelectDate = {},
           onOpenSettings = {},
         )
@@ -303,6 +318,165 @@ class ExampleRobolectricTest {
       .onNodeWithTag("month_holidays_list")
       .performScrollToNode(hasText("Holi (Dhulandi)"))
     composeTestRule.onNodeWithText("Holi (Dhulandi)").assertIsDisplayed()
+  }
+
+  @Test
+  fun `same day festivals group into one card and long text wraps without cutting`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = IndianHolidayRepository(context)
+    val ym = YearMonth.of(2026, 12)
+    val settings = CalendarSettings(selectedState = IndiaState.UTTAR_PRADESH)
+    val holidaysMap = repo.getHolidaysForMonth(ym, settings)
+    val panchangMap = repo.getPanchangForMonth(ym, settings.selectedState)
+    val dec24 = LocalDate.of(2026, 12, 24)
+    val dec24Panchang = panchangMap.getValue(dec24)
+
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        CalendarScreen(
+          uiState =
+            CalendarUiState(
+              currentYearMonth = ym,
+              selectedDate = dec24,
+              today = LocalDate.of(2026, 12, 10),
+              holidaysByDate = holidaysMap,
+              panchangByDate = panchangMap,
+              monthHolidays = holidaysMap.values.flatten(),
+              settings = settings,
+              isInitialized = true,
+            ),
+          selectableYears = (1980..2050).toList(),
+          onSelectMonth = {},
+          onSelectYear = {},
+          onPreviousMonth = {},
+          onNextMonth = {},
+          onTogglePanchang = {},
+          onSelectDate = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    // Selected day card displays Masa, Paksha, Tithi, and Nakshatra without Vikram Samvat number text
+    composeTestRule.onNodeWithText("Vikram Samvat", substring = true).assertDoesNotExist()
+    composeTestRule
+      .onNodeWithTag("panchang_lunar_date")
+      .assertIsDisplayed()
+      .assert(
+        hasText(dec24Panchang.masaName, substring = true)
+          .and(hasText(dec24Panchang.nakshatraName, substring = true))
+          .and(hasText(dec24Panchang.tithiName, substring = true))
+      )
+
+    // Dec 4 has two observances ("Indian Navy Day" + "Rama Ekadashi") grouped inside ONE card
+    composeTestRule
+      .onNodeWithTag("month_holidays_list")
+      .performScrollToNode(hasTestTag("holiday_date_card_2026-12-04"))
+    composeTestRule
+      .onNodeWithTag("holiday_date_card_2026-12-04")
+      .assertIsDisplayed()
+      .assert(
+        hasAnyDescendant(hasText("Indian Navy Day"))
+          .and(hasAnyDescendant(hasText("Rama Ekadashi")))
+      )
+
+    // Dec 25 has two observances grouped inside ONE card
+    composeTestRule
+      .onNodeWithTag("month_holidays_list")
+      .performScrollToNode(hasTestTag("holiday_date_card_2026-12-25"))
+    composeTestRule
+      .onNodeWithTag("holiday_date_card_2026-12-25")
+      .assertIsDisplayed()
+      .assert(
+        hasAnyDescendant(hasText("Christmas Day"))
+          .and(hasAnyDescendant(hasText("Good Governance Day (Vajpayee Jayanti)")))
+      )
+  }
+
+  @Test
+  fun `reopening app always shows current date, month, and year while preserving settings`() {
+    val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+    val firstVm = CalendarViewModel(app)
+    val deadline = System.currentTimeMillis() + 5000L
+    while (!firstVm.uiState.value.isInitialized && System.currentTimeMillis() < deadline) {
+      org.robolectric.shadows.ShadowLooper.idleMainLooper()
+      Thread.sleep(10)
+    }
+    assertTrue(firstVm.uiState.value.isInitialized)
+
+    firstVm.updateSettings { it.copy(selectedState = IndiaState.KERALA) }
+    firstVm.selectYear(2030)
+    firstVm.selectMonth(4)
+    val navDeadline = System.currentTimeMillis() + 5000L
+    while (firstVm.uiState.value.currentYearMonth != YearMonth.of(2030, 4) &&
+      System.currentTimeMillis() < navDeadline
+    ) {
+      org.robolectric.shadows.ShadowLooper.idleMainLooper()
+      Thread.sleep(10)
+    }
+    assertEquals(YearMonth.of(2030, 4), firstVm.uiState.value.currentYearMonth)
+    firstVm.saveStateBeforeExit()
+
+    // Simulate closing and reopening the app with a fresh CalendarViewModel
+    val reopenedVm = CalendarViewModel(app)
+    val reopenDeadline = System.currentTimeMillis() + 5000L
+    while (!reopenedVm.uiState.value.isInitialized && System.currentTimeMillis() < reopenDeadline) {
+      org.robolectric.shadows.ShadowLooper.idleMainLooper()
+      Thread.sleep(10)
+    }
+    val today = LocalDate.now()
+    assertTrue(reopenedVm.uiState.value.isInitialized)
+    assertEquals(YearMonth.from(today), reopenedVm.uiState.value.currentYearMonth)
+    assertEquals(today, reopenedVm.uiState.value.selectedDate)
+    assertEquals(today, reopenedVm.uiState.value.today)
+    assertEquals(IndiaState.KERALA, reopenedVm.uiState.value.settings.selectedState)
+  }
+
+  @Test
+  fun `topbar swastika button toggles panchang menu visibility and today button is removed`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = IndianHolidayRepository(context)
+    val ym = YearMonth.of(2027, 5)
+    val baseSettings = CalendarSettings(showPanchangObservances = true)
+    val holidaysMap = repo.getHolidaysForMonth(ym, baseSettings)
+    val panchangMap = repo.getPanchangForMonth(ym, baseSettings.selectedState)
+    var showPanchang by androidx.compose.runtime.mutableStateOf(true)
+
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        CalendarScreen(
+          uiState =
+            CalendarUiState(
+              currentYearMonth = ym,
+              selectedDate = ym.atDay(10),
+              today = LocalDate.of(2026, 12, 10),
+              holidaysByDate = holidaysMap,
+              panchangByDate = panchangMap,
+              monthHolidays = holidaysMap.values.flatten(),
+              settings = baseSettings.copy(showPanchangObservances = showPanchang),
+              isInitialized = true,
+            ),
+          selectableYears = (1980..2050).toList(),
+          onSelectMonth = {},
+          onSelectYear = {},
+          onPreviousMonth = {},
+          onNextMonth = {},
+          onTogglePanchang = { showPanchang = !showPanchang },
+          onSelectDate = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    composeTestRule.onNodeWithTag("today_button").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("swastika_panchang_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("swastika_panchang_button").performClick()
+    composeTestRule.onNodeWithTag("panchang_timings").assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag("swastika_panchang_button").performClick()
+    composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
   }
 
   @Test
