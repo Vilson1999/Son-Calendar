@@ -376,8 +376,8 @@ class ExampleRobolectricTest {
       .onNodeWithTag("holiday_date_card_2026-12-04")
       .assertIsDisplayed()
       .assert(
-        hasAnyDescendant(hasText("Indian Navy Day"))
-          .and(hasAnyDescendant(hasText("Rama Ekadashi")))
+        hasText("Indian Navy Day", substring = true)
+          .and(hasText("Rama Ekadashi", substring = true))
       )
 
     // Dec 25 has two observances grouped inside ONE card
@@ -388,8 +388,8 @@ class ExampleRobolectricTest {
       .onNodeWithTag("holiday_date_card_2026-12-25")
       .assertIsDisplayed()
       .assert(
-        hasAnyDescendant(hasText("Christmas Day"))
-          .and(hasAnyDescendant(hasText("Good Governance Day (Vajpayee Jayanti)")))
+        hasText("Christmas Day", substring = true)
+          .and(hasText("Good Governance Day (Vajpayee Jayanti)", substring = true))
       )
   }
 

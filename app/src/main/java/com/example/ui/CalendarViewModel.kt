@@ -11,6 +11,7 @@ import com.example.model.PanchangDayInfo
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,8 +46,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
   val selectableYears: List<Int> = (MIN_YEAR..MAX_YEAR).toList()
 
+  private var monthLoadJob: Job? = null
+
   init {
-    viewModelScope.launch {
+    monthLoadJob =
+      viewModelScope.launch {
       val savedSettings = settingsRepository.readSettings()
       val today = LocalDate.now()
       val initialYm = clampYearMonth(YearMonth.from(today))
@@ -111,19 +115,25 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
   fun updateSettings(transform: (CalendarSettings) -> CalendarSettings) {
     val updatedSettings = transform(_uiState.value.settings)
+    _uiState.update { it.copy(settings = updatedSettings) }
+    settingsRepository.saveSettings(updatedSettings)
     val ym = _uiState.value.currentYearMonth
-    viewModelScope.launch {
-      val (updatedMap, updatedPanchang) = loadMonthData(ym, updatedSettings)
-      _uiState.update {
-        it.copy(
-          settings = updatedSettings,
-          holidaysByDate = updatedMap,
-          panchangByDate = updatedPanchang,
-          monthHolidays = flattenSorted(updatedMap),
-        )
+    monthLoadJob?.cancel()
+    monthLoadJob =
+      viewModelScope.launch {
+        val (updatedMap, updatedPanchang) = loadMonthData(ym, updatedSettings)
+        _uiState.update { current ->
+          if (current.currentYearMonth == ym && current.settings == updatedSettings) {
+            current.copy(
+              holidaysByDate = updatedMap,
+              panchangByDate = updatedPanchang,
+              monthHolidays = flattenSorted(updatedMap),
+            )
+          } else {
+            current
+          }
+        }
       }
-      settingsRepository.saveSettings(updatedSettings)
-    }
   }
 
   fun saveStateBeforeExit() {
@@ -137,25 +147,36 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     preferredDate: LocalDate? = null,
   ) {
     val clampedYm = clampYearMonth(targetYm)
-    val state = _uiState.value
     val today = LocalDate.now()
     val nextSelectedDate =
       preferredDate
         ?: if (YearMonth.from(today) == clampedYm) today else clampedYm.atDay(1)
 
-    viewModelScope.launch {
-      val (holidaysMap, panchangMap) = loadMonthData(clampedYm, state.settings)
-      _uiState.update {
-        it.copy(
-          currentYearMonth = clampedYm,
-          selectedDate = nextSelectedDate,
-          today = today,
-          holidaysByDate = holidaysMap,
-          panchangByDate = panchangMap,
-          monthHolidays = flattenSorted(holidaysMap),
-        )
-      }
+    _uiState.update {
+      it.copy(
+        currentYearMonth = clampedYm,
+        selectedDate = nextSelectedDate,
+        today = today,
+      )
     }
+
+    val currentSettings = _uiState.value.settings
+    monthLoadJob?.cancel()
+    monthLoadJob =
+      viewModelScope.launch {
+        val (holidaysMap, panchangMap) = loadMonthData(clampedYm, currentSettings)
+        _uiState.update { current ->
+          if (current.currentYearMonth == clampedYm && current.settings == currentSettings) {
+            current.copy(
+              holidaysByDate = holidaysMap,
+              panchangByDate = panchangMap,
+              monthHolidays = flattenSorted(holidaysMap),
+            )
+          } else {
+            current
+          }
+        }
+      }
   }
 
   private suspend fun loadMonthData(
