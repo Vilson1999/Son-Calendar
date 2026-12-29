@@ -171,4 +171,152 @@ class ExampleUnitTest {
     val janGrouped = janHolidays.groupBy { it.date }
     assertTrue("Expected grouped entries to preserve total count", janGrouped.values.sumOf { it.size } == janHolidays.size)
   }
+
+  @Test
+  fun multi_faith_events_cover_all_four_religions_and_days() {
+    for (year in listOf(1980, 2000, 2026, 2035, 2050)) {
+      val multiFaith =
+        (1..12).flatMap { m ->
+          com.example.data.MultiFaithFestivalEngine.computeMonthEvents(YearMonth.of(year, m))
+        }
+      assertTrue("Missing Eid-ul-Fitr in $year", multiFaith.any { "Eid-ul-Fitr" in it.title })
+      assertTrue("Missing Eid-ul-Adha in $year", multiFaith.any { "Eid-ul-Adha" in it.title })
+      assertTrue("Missing Muharram (Ashura) in $year", multiFaith.any { "Ashura" in it.title })
+      assertTrue("Missing Eid-e-Milad-un-Nabi in $year", multiFaith.any { "Milad-un-Nabi" in it.title })
+      assertTrue("Missing Ramadan Begins in $year", multiFaith.any { "Ramadan Begins" in it.title })
+      assertTrue("Missing Jamat-ul-Vida in $year", multiFaith.any { it.title == "Jamat-ul-Vida" })
+      assertTrue("Missing Good Friday in $year", multiFaith.any { it.title == "Good Friday" })
+      assertTrue("Missing Easter Sunday in $year", multiFaith.any { it.title == "Easter Sunday" })
+      assertTrue("Missing Mother's Day in $year", multiFaith.any { "Mother's Day" in it.title })
+      assertTrue("Missing Father's Day in $year", multiFaith.any { "Father's Day" in it.title })
+
+      val hinduAndSikh =
+        (1..12).flatMap { m ->
+          HinduPanchangEngine.computeMonthHolidays(YearMonth.of(year, m), IndiaState.UTTAR_PRADESH)
+        }
+      assertTrue("Missing Bandi Chhor Divas in $year", hinduAndSikh.any { it.title == "Bandi Chhor Divas" })
+      assertTrue("Missing Hola Mohalla in $year", hinduAndSikh.any { it.title == "Hola Mohalla" })
+      assertTrue("Missing Guru Nanak Jayanti in $year", hinduAndSikh.any { "Guru Nanak Jayanti" in it.title })
+      assertTrue("Missing Guru Arjan Dev Martyrdom Day in $year", hinduAndSikh.any { "Guru Arjan Dev" in it.title })
+      assertTrue("Missing Parkash Purab Guru Granth Sahib in $year", hinduAndSikh.any { "Guru Granth Sahib" in it.title })
+    }
+    // Guru Gobind Singh Jayanti (Pausha Shukla Saptami) falls in Dec/Jan so a given Gregorian year can have 0, 1, or 2 dates
+    val ggsAround2026 =
+      listOf(2025, 2026, 2027).flatMap { y ->
+        (1..12).flatMap { m ->
+          HinduPanchangEngine.computeMonthHolidays(YearMonth.of(y, m), IndiaState.UTTAR_PRADESH)
+        }
+      }
+    assertTrue(
+      "Expected Guru Gobind Singh Jayanti in 2025–2027 window",
+      ggsAround2026.any { "Guru Gobind Singh Jayanti" in it.title },
+    )
+  }
+
+  @Test
+  fun upcoming_holiday_scroll_index_targets_current_or_next_date() {
+    val ym = YearMonth.of(2026, 12)
+    val dates =
+      listOf(
+        LocalDate.of(2026, 12, 1),
+        LocalDate.of(2026, 12, 2),
+        LocalDate.of(2026, 12, 9),
+        LocalDate.of(2026, 12, 15),
+        LocalDate.of(2026, 12, 25),
+      )
+
+    // Today is day 4 -> upcoming festival is day 9 (index 2)
+    assertEquals(
+      2,
+      com.example.ui.firstUpcomingHolidayGroupIndex(ym, LocalDate.of(2026, 12, 4), dates),
+    )
+    // Today is day 9 -> current festival is day 9 (index 2)
+    assertEquals(
+      2,
+      com.example.ui.firstUpcomingHolidayGroupIndex(ym, LocalDate.of(2026, 12, 9), dates),
+    )
+    // Different month -> always starts at index 0
+    assertEquals(
+      0,
+      com.example.ui.firstUpcomingHolidayGroupIndex(YearMonth.of(2027, 1), LocalDate.of(2026, 12, 4), dates),
+    )
+    // Past all festivals in the month -> falls back cleanly to index 0
+    assertEquals(
+      0,
+      com.example.ui.firstUpcomingHolidayGroupIndex(ym, LocalDate.of(2026, 12, 30), dates),
+    )
+  }
+
+  @Test
+  fun grahan_and_kumbh_mela_sangam_snan_events_appear_in_list() {
+    // Main Chandra Grahan on 2026-03-03 promoted to FESTIVAL with visible + Sutak tag
+    val mar2026 =
+      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 3), IndiaState.WEST_BENGAL)
+    val chandra = mar2026.firstOrNull { it.date == LocalDate.of(2026, 3, 3) && "Chandra Grahan" in it.title }
+    assertTrue("Expected main Chandra Grahan on 2026-03-03", chandra != null)
+    assertEquals(HolidayCategory.FESTIVAL, chandra?.category)
+    assertTrue("Expected visible/Sutak tag on 2026-03-03 Chandra Grahan", chandra?.stateTag?.contains("Visible") == true)
+
+    // Main Surya Grahan on 2027-08-02 promoted to FESTIVAL
+    val aug2027 =
+      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2027, 8), IndiaState.UTTAR_PRADESH)
+    val surya = aug2027.firstOrNull { it.date == LocalDate.of(2027, 8, 2) && "Surya Grahan" in it.title }
+    assertTrue("Expected main Surya Grahan on 2027-08-02", surya != null)
+    assertEquals(HolidayCategory.FESTIVAL, surya?.category)
+    assertTrue("Expected visible tag on 2027-08-02 Surya Grahan", surya?.stateTag?.contains("Visible") == true)
+
+    // Prayagraj Maha Kumbh 2025 + regular Sangam Snan in 2026
+    val jan2025 =
+      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2025, 1), IndiaState.UTTAR_PRADESH)
+    assertTrue("Expected Maha Kumbh Mauni Amavasya in Jan 2025", jan2025.any { "Mauni Amavasya" in it.title && "Maha Kumbh" in it.title })
+    assertTrue("Expected Maha Kumbh Pausha Purnima in Jan 2025", jan2025.any { "Pausha Purnima" in it.title && "Maha Kumbh" in it.title })
+    assertTrue("Expected Makar Sankranti Sangam Snan in Jan 2025", jan2025.any { "Makar Sankranti" in it.title && "Sangam Snan" in it.stateTag })
+
+    val jan2026 =
+      HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2026, 1), IndiaState.UTTAR_PRADESH)
+    assertTrue("Expected Sangam Snan on Mauni Amavasya Jan 2026", jan2026.any { "Mauni Amavasya" in it.title && "Sangam Snan" in it.title && it.category == HolidayCategory.FESTIVAL })
+
+    // No duplicate Amavasya/Purnima Snan-Daan on Mauni Amavasya or Pausha Purnima
+    for (year in listOf(2025, 2026, 2027, 2028)) {
+      for (month in 1..12) {
+        val list = HinduPanchangEngine.computeMonthHolidays(YearMonth.of(year, month), IndiaState.UTTAR_PRADESH)
+        assertEquals(
+          "Duplicate titles in $year-$month",
+          list.size,
+          list.distinctBy { it.date to it.title }.size,
+        )
+        list.groupBy { it.date }.forEach { (d, dayList) ->
+          val hasNonPanchang = dayList.any { it.category != HolidayCategory.PANCHANG }
+          val hasGenericMoonSnan =
+            dayList.any {
+              it.category == HolidayCategory.PANCHANG &&
+                ("Purnima (Snan-Daan)" in it.title || "Amavasya (Snan-Daan)" in it.title)
+            }
+          assertTrue("Duplicate generic moon snan-daan on $d: ${dayList.map { it.title }}", !(hasNonPanchang && hasGenericMoonSnan))
+        }
+      }
+    }
+
+    // Verified Nashik-Trimbakeshwar 2027 Amrit Snan dates & Haridwar Ardh Kumbh 2027
+    val nashikAug = com.example.data.KumbhMelaEngine.computeVerifiedMonthEvents(YearMonth.of(2027, 8))
+    assertTrue(nashikAug.any { it.date == LocalDate.of(2027, 8, 2) && "Nashik-Trimbakeshwar" in it.title })
+    assertTrue(nashikAug.any { it.date == LocalDate.of(2027, 8, 31) && "Main Amrit Snan" in it.title })
+    val nashikSep = com.example.data.KumbhMelaEngine.computeVerifiedMonthEvents(YearMonth.of(2027, 9))
+    assertTrue(nashikSep.any { it.date == LocalDate.of(2027, 9, 11) && "Nashik Simhastha" in it.title })
+    assertTrue(nashikSep.any { it.date == LocalDate.of(2027, 9, 12) && "Trimbakeshwar Simhastha" in it.title })
+
+    val mar2027 = HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2027, 3), IndiaState.UTTARAKHAND)
+    assertTrue("Expected Haridwar Ardh Kumbh Phalguna Amavasya in Mar 2027", mar2027.any { "Haridwar Ardh Kumbh" in it.title && "Phalguna Amavasya" in it.title })
+    assertTrue("Expected Haridwar Ardh Kumbh Maha Shivaratri tag in Mar 2027", mar2027.any { it.title == "Maha Shivaratri" && "Haridwar Ardh Kumbh" in it.stateTag })
+    val apr2027 = HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2027, 4), IndiaState.UTTARAKHAND)
+    assertTrue("Expected Haridwar Ardh Kumbh Mesha Sankranti in Apr 2027", apr2027.any { "Haridwar Ardh Kumbh" in it.title && "Mesha Sankranti" in it.title })
+    assertTrue("Expected Haridwar Ardh Kumbh Chaitra Purnima in Apr 2027", apr2027.any { "Haridwar Ardh Kumbh" in it.title && "Chaitra Purnima" in it.title })
+
+    // Ujjain Simhastha 2028
+    val ujjain2028 =
+      (3..6).flatMap { m ->
+        HinduPanchangEngine.computeMonthHolidays(YearMonth.of(2028, m), IndiaState.MADHYA_PRADESH)
+      }
+    assertTrue("Expected Ujjain Simhastha Shahi Snan in 2028", ujjain2028.any { "Ujjain Simhastha" in it.title })
+  }
 }

@@ -35,9 +35,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -166,6 +168,8 @@ fun CalendarScreen(
       }
       val detailsList: @Composable (Modifier) -> Unit = { paneModifier ->
         CalendarDetailsAndHolidaysList(
+          currentYearMonth = uiState.currentYearMonth,
+          today = uiState.today,
           selectedDate = uiState.selectedDate,
           selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
           selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
@@ -787,6 +791,8 @@ private fun PanchangTimingRow(
 
 @Composable
 private fun CalendarDetailsAndHolidaysList(
+  currentYearMonth: YearMonth,
+  today: LocalDate,
   selectedDate: LocalDate,
   selectedDayHolidays: List<IndianHoliday>,
   selectedPanchang: PanchangDayInfo?,
@@ -805,12 +811,29 @@ private fun CalendarDetailsAndHolidaysList(
         .map { it.key to it.value }
     }
 
-  LazyColumn(
-    modifier = modifier.fillMaxWidth().testTag("month_holidays_list"),
+  val targetScrollIndex =
+    remember(currentYearMonth, today, groupedByDate) {
+      firstUpcomingHolidayGroupIndex(
+        currentYearMonth = currentYearMonth,
+        today = today,
+        groupedDates = groupedByDate.map { it.first },
+      )
+    }
+  val listState = rememberLazyListState(initialFirstVisibleItemIndex = targetScrollIndex)
+  LaunchedEffect(currentYearMonth, targetScrollIndex) {
+    listState.scrollToItem(targetScrollIndex)
+  }
+
+  Column(
+    modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(8.dp),
-    contentPadding = PaddingValues(bottom = 20.dp),
   ) {
-    item(key = "selected_day_card") {
+    Box(
+      modifier =
+        Modifier.fillMaxWidth()
+          .heightIn(max = 220.dp)
+          .verticalScroll(rememberScrollState()),
+    ) {
       SelectedDayCard(
         selectedDate = selectedDate,
         holidays = selectedDayHolidays,
@@ -820,31 +843,35 @@ private fun CalendarDetailsAndHolidaysList(
       )
     }
 
-    item(key = "holidays_header") {
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(
-          text = stringResource(R.string.festivals_and_holidays),
-          style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
-          color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-          text = "${monthHolidays.size}",
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.primary,
-          fontWeight = FontWeight.Bold,
-        )
-      }
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text(
+        text = stringResource(R.string.festivals_and_holidays),
+        style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
+        color = MaterialTheme.colorScheme.onBackground,
+      )
+      Text(
+        text = "${monthHolidays.size}",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold,
+      )
     }
 
-    if (groupedByDate.isNotEmpty()) {
-      items(
-        items = groupedByDate,
-        key = { (date, _) -> date.toString() },
-      ) { (date, dayHolidays) ->
+    LazyColumn(
+      state = listState,
+      modifier = Modifier.weight(1f).fillMaxWidth().testTag("month_holidays_list"),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+      contentPadding = PaddingValues(bottom = 20.dp),
+    ) {
+      if (groupedByDate.isNotEmpty()) {
+        items(
+          items = groupedByDate,
+          key = { (date, _) -> date.toString() },
+        ) { (date, dayHolidays) ->
         val primaryHoliday =
           dayHolidays.minByOrNull { it.category.priority } ?: dayHolidays.first()
         val style =
@@ -972,6 +999,20 @@ private fun CalendarDetailsAndHolidaysList(
       }
     }
   }
+}
+}
+
+/**
+ * Returns the index of the first date group on or after [today] when viewing the current month,
+ * or 0 when viewing another month or when no upcoming observances remain in the month.
+ */
+internal fun firstUpcomingHolidayGroupIndex(
+  currentYearMonth: YearMonth,
+  today: LocalDate,
+  groupedDates: List<LocalDate>,
+): Int {
+  if (currentYearMonth != YearMonth.from(today) || groupedDates.isEmpty()) return 0
+  return groupedDates.indexOfFirst { !it.isBefore(today) }.coerceAtLeast(0)
 }
 
 /**

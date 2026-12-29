@@ -119,7 +119,17 @@ class ExampleRobolectricTest {
       assertTrue("Missing Children's Day in $year", yearlyHolidays.any { it.title == "Children's Day" })
       assertTrue("Missing Ambedkar Jayanti in $year", yearlyHolidays.any { "Ambedkar Jayanti" in it.title })
       assertTrue("Missing Good Friday in $year", yearlyHolidays.any { it.title == "Good Friday" })
+      assertTrue("Missing Easter Sunday in $year", yearlyHolidays.any { it.title == "Easter Sunday" })
       assertTrue("Missing Christmas Day in $year", yearlyHolidays.any { it.title == "Christmas Day" })
+      assertTrue("Missing Eid-ul-Fitr in $year", yearlyHolidays.any { "Eid-ul-Fitr" in it.title })
+      assertTrue("Missing Eid-ul-Adha in $year", yearlyHolidays.any { "Eid-ul-Adha" in it.title })
+      assertTrue("Missing Muharram (Ashura) in $year", yearlyHolidays.any { "Ashura" in it.title })
+      assertTrue("Missing Eid-e-Milad-un-Nabi in $year", yearlyHolidays.any { "Milad-un-Nabi" in it.title })
+      assertTrue("Missing Bandi Chhor Divas in $year", yearlyHolidays.any { it.title == "Bandi Chhor Divas" })
+      assertTrue("Missing Guru Nanak Jayanti in $year", yearlyHolidays.any { "Guru Nanak Jayanti" in it.title })
+      assertTrue("Missing Veer Bal Diwas in $year", yearlyHolidays.any { it.title == "Veer Bal Diwas" })
+      assertTrue("Missing Mahila Diwas in $year", yearlyHolidays.any { "Mahila Diwas" in it.title })
+      assertTrue("Missing Lal Bahadur Shastri Jayanti in $year", yearlyHolidays.any { "Shastri Jayanti" in it.title })
 
       val panchang = HinduPanchangEngine.computePanchang(LocalDate.of(year, 8, 15))
       assertTrue(panchang.vikramSamvat == year + 57)
@@ -492,6 +502,55 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("swastika_panchang_button").performClick()
     composeTestRule.onNodeWithTag("panchang_timings").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun `current month auto-scrolls upcoming festival to top of holidays list`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = IndianHolidayRepository(context)
+    val ym = YearMonth.of(2026, 12)
+    val settings = CalendarSettings(selectedState = IndiaState.UTTAR_PRADESH)
+    val holidaysMap = repo.getHolidaysForMonth(ym, settings)
+    val panchangMap = repo.getPanchangForMonth(ym, settings.selectedState)
+    val today = LocalDate.of(2026, 12, 11)
+    val expectedFirstUpcoming =
+      holidaysMap.keys.sorted().first { !it.isBefore(today) }
+
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        CalendarScreen(
+          uiState =
+            CalendarUiState(
+              currentYearMonth = ym,
+              selectedDate = today,
+              today = today,
+              holidaysByDate = holidaysMap,
+              panchangByDate = panchangMap,
+              monthHolidays = holidaysMap.values.flatten(),
+              settings = settings,
+              isInitialized = true,
+            ),
+          selectableYears = (1980..2050).toList(),
+          onSelectMonth = {},
+          onSelectYear = {},
+          onPreviousMonth = {},
+          onNextMonth = {},
+          onTogglePanchang = {},
+          onSelectDate = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    val listBounds =
+      composeTestRule.onNodeWithTag("month_holidays_list").fetchSemanticsNode().boundsInRoot
+    val upcomingBounds =
+      composeTestRule
+        .onNodeWithTag("holiday_date_card_$expectedFirstUpcoming")
+        .assertIsDisplayed()
+        .fetchSemanticsNode()
+        .boundsInRoot
+    assertEquals(listBounds.top, upcomingBounds.top, 8f)
   }
 
   @Test

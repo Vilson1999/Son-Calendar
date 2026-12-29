@@ -163,9 +163,11 @@ object HinduPanchangEngine {
   private data class GrahanEvent(
     val date: LocalDate,
     val isSolar: Boolean,
+    val isMajorEclipse: Boolean,
     val title: String,
     val isVisibleInState: Boolean,
     val peakIstFormatted: String,
+    val stateTag: String,
     val summary: String,
   )
 
@@ -404,6 +406,12 @@ object HinduPanchangEngine {
     var prevNakshatra = snapshotAt(julianDayIst(prevDate, 12.0)).nakshatra
 
     val gregorianYear = yearMonth.year
+    val prayagrajKumbh = KumbhMelaEngine.prayagrajKumbhLabel(gregorianYear)
+    val haridwarKumbh = KumbhMelaEngine.haridwarKumbhLabel(gregorianYear)
+    val isUjjainSimhastha = KumbhMelaEngine.isUjjainSimhasthaYear(gregorianYear)
+    val isNashikDynamic =
+      KumbhMelaEngine.isNashikSimhasthaYear(gregorianYear) &&
+        !KumbhMelaEngine.hasVerifiedFixedNashikDates(gregorianYear)
 
     // Precompute Makar Sankranti date for Lohri / Mattu Pongal lookup in Jan
     val makarSankrantiDate = findSankrantiDate(gregorianYear, 1, 9)
@@ -422,16 +430,14 @@ object HinduPanchangEngine {
 
       // 0. Grahan (Solar & Lunar Eclipses) for selected State
       findGrahanOnDate(date, state)?.let { grahan ->
-        val visLabel =
-          if (grahan.isVisibleInState) "Visible in ${state.displayName}"
-          else "Not visible in ${state.displayName}"
         results.add(
           IndianHoliday(
             date = date,
             title = grahan.title,
-            category = HolidayCategory.PANCHANG,
+            category =
+              if (grahan.isMajorEclipse) HolidayCategory.FESTIVAL else HolidayCategory.PANCHANG,
             region = IndiaRegion.ALL_INDIA,
-            stateTag = "${state.code} Grahan • $visLabel",
+            stateTag = grahan.stateTag,
             summary = grahan.summary,
           )
         )
@@ -441,14 +447,23 @@ object HinduPanchangEngine {
       if (sunrise.sunRashi != prevSunRashi) {
         val rashiName = RASHI_NAMES[sunrise.sunRashi]
         if (sunrise.sunRashi == 9) {
+          val sangamTag =
+            if (prayagrajKumbh != null) "$prayagrajKumbh • Shahi Sangam Snan"
+            else "Pan-India • Prayagraj Sangam Snan"
+          val sangamSummary =
+            if (prayagrajKumbh != null) {
+              "$prayagrajKumbh Shahi / Amrit Snan at Triveni Sangam & Uttarayan festival"
+            } else {
+              "Sun enters Makara Rashi • Magh Mela Sangam Snan, Uttarayan & Pongal"
+            }
           results.add(
             IndianHoliday(
               date = date,
               title = "Makar Sankranti / Pongal",
               category = HolidayCategory.FESTIVAL,
               region = IndiaRegion.ALL_INDIA,
-              stateTag = "Pan-India & Tamil Nadu",
-              summary = "Sun enters Makara Rashi (Uttarayan & Snan-Daan festival)",
+              stateTag = sangamTag,
+              summary = sangamSummary,
             )
           )
         } else if (sunrise.sunRashi == 0) {
@@ -458,10 +473,22 @@ object HinduPanchangEngine {
               title = "Vaisakhi / Vishu / Puthandu",
               category = HolidayCategory.REGIONAL,
               region = IndiaRegion.ALL_INDIA,
-              stateTag = "Punjab, Kerala, TN, Odisha",
-              summary = "Solar New Year (Mesha Sankranti) and spring harvest",
+              stateTag = "Sikh (Khalsa Sajna) • Punjab, Kerala, TN",
+              summary = "Solar New Year (Mesha Sankranti) and Sikh Khalsa Sajna Diwas",
             )
           )
+          if (haridwarKumbh != null) {
+            results.add(
+              IndianHoliday(
+                date = date,
+                title = "$haridwarKumbh — Mesha Sankranti Snan",
+                category = HolidayCategory.FESTIVAL,
+                region = IndiaRegion.ALL_INDIA,
+                stateTag = "Haridwar • Har Ki Pauri (Amrit Snan)",
+                summary = "Major $haridwarKumbh Shahi / Amrit Snan on Mesha Sankranti (Baisakhi)",
+              )
+            )
+          }
         } else {
           results.add(
             IndianHoliday(
@@ -873,6 +900,16 @@ object HinduPanchangEngine {
               summary = "Festival of lights & Lakshmi Puja on Kartik Amavasya",
             )
           )
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Bandi Chhor Divas",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Sikh • All India",
+              summary = "Sikh festival of liberation honoring Sri Guru Hargobind Sahib Ji",
+            )
+          )
         }
 
         // Kartika (7)
@@ -931,7 +968,7 @@ object HinduPanchangEngine {
               title = "Guru Nanak Jayanti / Kartik Purnima",
               category = HolidayCategory.JAYANTI,
               region = IndiaRegion.ALL_INDIA,
-              stateTag = "Gazetted Holiday",
+              stateTag = "Sikh & Hindu • Gazetted Holiday",
               summary = "Gurpurab of Guru Nanak Dev Ji & Dev Deepawali",
             )
           )
@@ -975,6 +1012,20 @@ object HinduPanchangEngine {
           )
         }
 
+        // Pausha (9)
+        if (masa == 9 && sunrise.tithi == 7 && prevSunriseTithi != 7) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Guru Gobind Singh Jayanti",
+              category = HolidayCategory.JAYANTI,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Sikh • Parkash Purab",
+              summary = "Birth anniversary of the tenth Sikh Guru, Sri Guru Gobind Singh Ji",
+            )
+          )
+        }
+
         // Magha (10)
         if (masa == 10 && sunrise.tithi == 5 && prevSunriseTithi != 5) {
           results.add(
@@ -983,8 +1034,15 @@ object HinduPanchangEngine {
               title = "Basant Panchami / Saraswati Puja",
               category = HolidayCategory.FESTIVAL,
               region = IndiaRegion.ALL_INDIA,
-              stateTag = "North & East India",
-              summary = "Worship of Goddess Saraswati & arrival of spring",
+              stateTag =
+                if (prayagrajKumbh != null) "$prayagrajKumbh • Sangam Snan"
+                else "All India • Prayagraj Sangam Snan",
+              summary =
+                if (prayagrajKumbh != null) {
+                  "Worship of Goddess Saraswati and $prayagrajKumbh Shahi Sangam Snan"
+                } else {
+                  "Worship of Goddess Saraswati, arrival of spring & Magh Mela Sangam Snan"
+                },
             )
           )
         }
@@ -1007,8 +1065,15 @@ object HinduPanchangEngine {
               title = "Guru Ravidas Jayanti / Magha Purnima",
               category = HolidayCategory.JAYANTI,
               region = IndiaRegion.NORTH,
-              stateTag = "North India & Pan-India",
-              summary = "Birth anniversary of Sant Guru Ravidas & Magha Snan",
+              stateTag =
+                if (prayagrajKumbh != null) "$prayagrajKumbh • Sangam Snan"
+                else "All India • Prayagraj Sangam Snan",
+              summary =
+                if (prayagrajKumbh != null) {
+                  "Sant Guru Ravidas Jayanti & $prayagrajKumbh Magha Purnima Sangam Snan"
+                } else {
+                  "Birth anniversary of Sant Guru Ravidas & Magh Mela Triveni Sangam Snan"
+                },
             )
           )
         }
@@ -1023,8 +1088,13 @@ object HinduPanchangEngine {
               title = "Maha Shivaratri",
               category = HolidayCategory.FESTIVAL,
               region = IndiaRegion.ALL_INDIA,
-              stateTag = "Gazetted Holiday",
-              summary = "Great sacred night dedicated to Lord Shiva",
+              stateTag =
+                when {
+                  prayagrajKumbh != null -> "$prayagrajKumbh • Closing Sangam Snan"
+                  haridwarKumbh != null -> "$haridwarKumbh • First Amrit Snan"
+                  else -> "Gazetted Holiday • Sangam Snan"
+                },
+              summary = "Great sacred night dedicated to Lord Shiva & holy Kumbh/Sangam Snan",
             )
           )
         }
@@ -1055,6 +1125,185 @@ object HinduPanchangEngine {
               region = IndiaRegion.ALL_INDIA,
               stateTag = "Gazetted Holiday",
               summary = "Festival of colors celebrating spring",
+            )
+          )
+        }
+        if (masa == 11 && sunrise.tithi == 17 && prevSunriseTithi != 17) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Hola Mohalla",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.NORTH,
+              stateTag = "Sikh • Punjab & All India",
+              summary = "Three-day Sikh festival celebrating courage, martial arts, and community",
+            )
+          )
+        }
+      }
+
+      // Sikh lunar observances checked with Kshaya-tithi & masa-boundary fallback
+      if (isUdayaOrKshayaTithiDay(date, 2, 4, sunrise, noon, pradosh, prevSunriseTithi)) {
+        results.add(
+          IndianHoliday(
+            date = date,
+            title = "Guru Arjan Dev Martyrdom Day",
+            category = HolidayCategory.DAYS,
+            region = IndiaRegion.ALL_INDIA,
+            stateTag = "Sikh • Shaheedi Diwas",
+            summary = "Martyrdom remembrance of the fifth Sikh Guru, Sri Guru Arjan Dev Ji",
+          )
+        )
+      }
+      if (isUdayaOrKshayaTithiDay(date, 5, 1, sunrise, noon, pradosh, prevSunriseTithi)) {
+        results.add(
+          IndianHoliday(
+            date = date,
+            title = "Parkash Purab Guru Granth Sahib",
+            category = HolidayCategory.FESTIVAL,
+            region = IndiaRegion.ALL_INDIA,
+            stateTag = "Sikh • All India",
+            summary = "First installation anniversary of Sri Guru Granth Sahib Ji at Harmandir Sahib",
+          )
+        )
+      }
+
+      // Kumbh Mela & Prayagraj Triveni Sangam Snan observances (with Kshaya-tithi support)
+      if (isUdayaOrKshayaTithiDay(date, 9, 15, sunrise, noon, pradosh, prevSunriseTithi)) {
+        val paushaTitle =
+          if (prayagrajKumbh != null) "Pausha Purnima ($prayagrajKumbh Snan)"
+          else "Pausha Purnima (Sangam Snan)"
+        results.add(
+          IndianHoliday(
+            date = date,
+            title = paushaTitle,
+            category = HolidayCategory.FESTIVAL,
+            region = IndiaRegion.ALL_INDIA,
+            stateTag =
+              if (prayagrajKumbh != null) "$prayagrajKumbh • Opening Snan"
+              else "Prayagraj • Magh Mela Opening Snan",
+            summary = "Opening sacred Triveni Sangam Snan of Magh Mela / Kumbh Mela on Pausha Purnima",
+          )
+        )
+      }
+      // Magha Amavasya (Purnimanta) == Pausha Amavasya (Amanta index 9)
+      if (isUdayaOrKshayaTithiDay(date, 9, 30, sunrise, noon, pradosh, prevSunriseTithi)) {
+        val mauniTitle =
+          if (prayagrajKumbh != null) "Mauni Amavasya — $prayagrajKumbh Snan"
+          else "Mauni Amavasya (Sangam Snan)"
+        results.add(
+          IndianHoliday(
+            date = date,
+            title = mauniTitle,
+            category = HolidayCategory.FESTIVAL,
+            region = IndiaRegion.ALL_INDIA,
+            stateTag =
+              if (prayagrajKumbh != null) "$prayagrajKumbh • Main Shahi Snan"
+              else "Prayagraj • Main Magh Mela Snan",
+            summary = "Most auspicious silent bath (Mauni Amavasya) at Triveni Sangam, Prayagraj",
+          )
+        )
+      }
+      if (haridwarKumbh != null) {
+        // Phalguna Amavasya (Purnimanta) == Magha Amavasya (Amanta index 10)
+        if (isUdayaOrKshayaTithiDay(date, 10, 30, sunrise, noon, pradosh, prevSunriseTithi)) {
+          val somvatiSuffix = if (date.dayOfWeek == DayOfWeek.MONDAY) " (Somvati Amavasya)" else ""
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "$haridwarKumbh — Phalguna Amavasya Snan",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Haridwar • Har Ki Pauri (Amrit Snan)",
+              summary = "Sacred $haridwarKumbh Amrit Snan on Phalguna Amavasya$somvatiSuffix",
+            )
+          )
+        }
+        if (isUdayaOrKshayaTithiDay(date, 0, 15, sunrise, noon, pradosh, prevSunriseTithi)) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "$haridwarKumbh — Chaitra Purnima Snan",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Haridwar • Concluding Snan",
+              summary = "Concluding $haridwarKumbh Snan on Chaitra Purnima at Har Ki Pauri",
+            )
+          )
+        }
+      }
+      if (isUjjainSimhastha) {
+        if (isUdayaOrKshayaTithiDay(date, 0, 15, sunrise, noon, pradosh, prevSunriseTithi)) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Ujjain Simhastha Kumbh — First Shahi Snan",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Ujjain • Shipra River (Chaitra Purnima)",
+              summary = "First Shahi / Amrit Snan of Ujjain Simhastha Kumbh Mela",
+            )
+          )
+        }
+        if (isUdayaOrKshayaTithiDay(date, 0, 30, sunrise, noon, pradosh, prevSunriseTithi)) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Ujjain Simhastha Kumbh — Second Shahi Snan",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Ujjain • Shipra River (Vaishakha Amavasya)",
+              summary = "Second Shahi / Amrit Snan of Ujjain Simhastha Kumbh Mela",
+            )
+          )
+        }
+        if (isUdayaOrKshayaTithiDay(date, 1, 15, sunrise, noon, pradosh, prevSunriseTithi)) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Ujjain Simhastha Kumbh — Main Shahi Snan",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Ujjain • Shipra River (Vaishakha Purnima)",
+              summary = "Concluding principal Shahi Snan of Ujjain Simhastha Kumbh Mela",
+            )
+          )
+        }
+      }
+      if (isNashikDynamic) {
+        if (isUdayaOrKshayaTithiDay(date, 4, 30, sunrise, noon, pradosh, prevSunriseTithi)) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Nashik-Trimbakeshwar Kumbh — Main Amrit Snan",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Simhastha Kumbh • Godavari Sangam",
+              summary = "Principal Shahi / Amrit Snan on Shravana Amavasya at Nashik & Trimbakeshwar",
+            )
+          )
+        }
+        if (isUdayaOrKshayaTithiDay(date, 5, 11, sunrise, noon, pradosh, prevSunriseTithi)) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Nashik Simhastha Kumbh — Amrit Snan",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Simhastha Kumbh • Ramkund, Nashik",
+              summary = "Vaishnava Akhadas Amrit Snan on Bhadrapada Shukla Ekadashi",
+            )
+          )
+        }
+        if (isUdayaOrKshayaTithiDay(date, 5, 12, sunrise, noon, pradosh, prevSunriseTithi)) {
+          results.add(
+            IndianHoliday(
+              date = date,
+              title = "Trimbakeshwar Simhastha Kumbh — Amrit Snan",
+              category = HolidayCategory.FESTIVAL,
+              region = IndiaRegion.ALL_INDIA,
+              stateTag = "Simhastha Kumbh • Kushavarta Kund",
+              summary = "Shaiva Akhadas Amrit Snan on Bhadrapada Shukla Dwadashi",
             )
           )
         }
@@ -1168,7 +1417,6 @@ object HinduPanchangEngine {
           when {
             date.dayOfWeek == DayOfWeek.MONDAY -> "Somvati Amavasya (Snan-Daan)"
             date.dayOfWeek == DayOfWeek.SATURDAY -> "Shani Amavasya (Snan-Daan)"
-            masa == 10 && !isAdhika -> "Mauni Amavasya (Snan-Daan)"
             else -> "$masaLabel Amavasya (Snan-Daan)"
           }
         results.add(
@@ -1215,18 +1463,26 @@ object HinduPanchangEngine {
           val visible = daytimeInState && inLatitudeBand
           val title = "Surya Grahan (Solar Eclipse)"
           val sutakStart = formatIstTime(istHour - 12.0)
+          val stateTag =
+            if (visible) {
+              "${state.code} • Visible • Sutak $sutakStart–$peakTime IST"
+            } else {
+              "${state.code} • Not visible in ${state.displayName}"
+            }
           val summary =
             if (visible) {
-              "Surya Grahan • $peakTime IST (Sutak $sutakStart–$peakTime)"
+              "Surya Grahan • Peak $peakTime IST (Sutak $sutakStart–$peakTime)"
             } else {
-              "Surya Grahan • $peakTime IST (Not visible)"
+              "Surya Grahan • Peak $peakTime IST (Not visible in ${state.displayName})"
             }
           return GrahanEvent(
             date = date,
             isSolar = true,
+            isMajorEclipse = true,
             title = title,
             isVisibleInState = visible,
             peakIstFormatted = peakTime,
+            stateTag = stateTag,
             summary = summary,
           )
         }
@@ -1249,20 +1505,29 @@ object HinduPanchangEngine {
           val title =
             if (isUmbral) "Chandra Grahan (Lunar Eclipse)" else "Upachhaya Chandra Grahan"
           val sutakStart = formatIstTime(istHour - 9.0)
+          val stateTag =
+            when {
+              visible && isUmbral -> "${state.code} • Visible • Sutak $sutakStart–$peakTime IST"
+              visible -> "${state.code} • Penumbral • No Sutak"
+              isUmbral -> "${state.code} • Not visible in ${state.displayName}"
+              else -> "${state.code} • Penumbral • Not visible"
+            }
           val summary =
             if (visible && isUmbral) {
-              "Chandra Grahan • $peakTime IST (Sutak $sutakStart–$peakTime)"
+              "Chandra Grahan • Peak $peakTime IST (Sutak $sutakStart–$peakTime)"
             } else if (visible) {
-              "Upachhaya Chandra Grahan • $peakTime IST"
+              "Upachhaya Chandra Grahan • $peakTime IST (No Sutak)"
             } else {
-              "Chandra Grahan • $peakTime IST (Not visible)"
+              "Chandra Grahan • Peak $peakTime IST (Not visible in ${state.displayName})"
             }
           return GrahanEvent(
             date = date,
             isSolar = false,
+            isMajorEclipse = isUmbral,
             title = title,
             isVisibleInState = visible,
             peakIstFormatted = peakTime,
+            stateTag = stateTag,
             summary = summary,
           )
         }
@@ -1395,6 +1660,29 @@ object HinduPanchangEngine {
   ): Boolean {
     val snap = snapshotAt(julianDayIst(date, istHour))
     return !snap.isAdhikaMasa && snap.amantaMasaIndex == expectedMasa && snap.tithi == expectedTithi
+  }
+
+  private fun isUdayaOrKshayaTithiDay(
+    date: LocalDate,
+    expectedMasa: Int,
+    expectedTithi: Int,
+    sunrise: LunarSnapshot,
+    noon: LunarSnapshot,
+    pradosh: LunarSnapshot,
+    prevSunriseTithi: Int,
+  ): Boolean {
+    val sunriseMatches =
+      !sunrise.isAdhikaMasa && sunrise.amantaMasaIndex == expectedMasa && sunrise.tithi == expectedTithi
+    if (sunriseMatches) {
+      return prevSunriseTithi != expectedTithi
+    }
+    val nextSunriseMatches = hadTithiAtHour(date.plusDays(1), 6.0, expectedMasa, expectedTithi)
+    if (nextSunriseMatches) return false
+    val noonMatches =
+      !noon.isAdhikaMasa && noon.amantaMasaIndex == expectedMasa && noon.tithi == expectedTithi
+    val pradoshMatches =
+      !pradosh.isAdhikaMasa && pradosh.amantaMasaIndex == expectedMasa && pradosh.tithi == expectedTithi
+    return noonMatches || pradoshMatches
   }
 
   private fun findSankrantiDate(year: Int, month: Int, targetRashi: Int): LocalDate? {
