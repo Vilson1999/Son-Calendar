@@ -7,7 +7,6 @@ import com.example.data.IndianHolidayRepository
 import com.example.data.SettingsRepository
 import com.example.model.CalendarSettings
 import com.example.model.IndianHoliday
-import com.example.model.PanchangDayInfo
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +23,6 @@ data class CalendarUiState(
   val selectedDate: LocalDate = LocalDate.now(),
   val today: LocalDate = LocalDate.now(),
   val holidaysByDate: Map<LocalDate, List<IndianHoliday>> = emptyMap(),
-  val panchangByDate: Map<LocalDate, PanchangDayInfo> = emptyMap(),
   val monthHolidays: List<IndianHoliday> = emptyList(),
   val settings: CalendarSettings = CalendarSettings(),
   val isSettingsOpen: Boolean = false,
@@ -56,7 +54,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
       val initialYm = clampYearMonth(YearMonth.from(today))
       val initialSelected =
         if (YearMonth.from(today) == initialYm) today else initialYm.atDay(1)
-      val (holidaysMap, panchangMap) = loadMonthData(initialYm, savedSettings)
+      val holidaysMap = loadMonthData(initialYm, savedSettings)
 
       _uiState.value =
         CalendarUiState(
@@ -64,7 +62,6 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
           selectedDate = initialSelected,
           today = today,
           holidaysByDate = holidaysMap,
-          panchangByDate = panchangMap,
           monthHolidays = flattenSorted(holidaysMap),
           settings = savedSettings,
           isInitialized = true,
@@ -96,10 +93,6 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     }
   }
 
-  fun togglePanchang() {
-    updateSettings { it.copy(showPanchangObservances = !it.showPanchangObservances) }
-  }
-
   fun selectDate(date: LocalDate) {
     _uiState.update { it.copy(selectedDate = date) }
   }
@@ -121,12 +114,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     monthLoadJob?.cancel()
     monthLoadJob =
       viewModelScope.launch {
-        val (updatedMap, updatedPanchang) = loadMonthData(ym, updatedSettings)
+        val updatedMap = loadMonthData(ym, updatedSettings)
         _uiState.update { current ->
           if (current.currentYearMonth == ym && current.settings == updatedSettings) {
             current.copy(
               holidaysByDate = updatedMap,
-              panchangByDate = updatedPanchang,
               monthHolidays = flattenSorted(updatedMap),
             )
           } else {
@@ -164,12 +156,11 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     monthLoadJob?.cancel()
     monthLoadJob =
       viewModelScope.launch {
-        val (holidaysMap, panchangMap) = loadMonthData(clampedYm, currentSettings)
+        val holidaysMap = loadMonthData(clampedYm, currentSettings)
         _uiState.update { current ->
           if (current.currentYearMonth == clampedYm && current.settings == currentSettings) {
             current.copy(
               holidaysByDate = holidaysMap,
-              panchangByDate = panchangMap,
               monthHolidays = flattenSorted(holidaysMap),
             )
           } else {
@@ -182,10 +173,9 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
   private suspend fun loadMonthData(
     ym: YearMonth,
     settings: CalendarSettings,
-  ): Pair<Map<LocalDate, List<IndianHoliday>>, Map<LocalDate, PanchangDayInfo>> =
+  ): Map<LocalDate, List<IndianHoliday>> =
     withContext(Dispatchers.Default) {
-      holidayRepository.getHolidaysForMonth(ym, settings) to
-        holidayRepository.getPanchangForMonth(ym, settings.selectedState)
+      holidayRepository.getHolidaysForMonth(ym, settings)
     }
 
   private fun clampYearMonth(ym: YearMonth): YearMonth =

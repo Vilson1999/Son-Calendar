@@ -101,6 +101,7 @@ class IndianHolidayRepository(@Suppress("UNUSED_PARAMETER") private val context:
       FixedHolidayRule(11, 24, "Guru Tegh Bahadur Martyrdom Day", HolidayCategory.DAYS, IndiaRegion.ALL_INDIA, "Sikh • Shaheedi Diwas", "Martyrdom remembrance of the ninth Sikh Guru"),
       FixedHolidayRule(11, 26, "Constitution Day", HolidayCategory.DAYS, IndiaRegion.ALL_INDIA, "Samvidhan Divas", "Adoption of the Constitution of India (1949)"),
       // December
+      FixedHolidayRule(12, 1, "Hornbill Festival", HolidayCategory.REGIONAL, IndiaRegion.CENTRAL_NE, "Nagaland", "Annual festival showcasing Naga heritage, culture, and music"),
       FixedHolidayRule(12, 1, "World AIDS Day", HolidayCategory.DAYS, IndiaRegion.ALL_INDIA, "All India", "Awareness and solidarity for HIV/AIDS prevention"),
       FixedHolidayRule(12, 4, "Indian Navy Day", HolidayCategory.DAYS, IndiaRegion.ALL_INDIA, "All India", "Honoring the Indian Navy"),
       FixedHolidayRule(12, 7, "Armed Forces Flag Day", HolidayCategory.DAYS, IndiaRegion.ALL_INDIA, "All India", "Honoring soldiers and veterans of India"),
@@ -155,6 +156,11 @@ class IndianHolidayRepository(@Suppress("UNUSED_PARAMETER") private val context:
     combined.addAll(HinduPanchangEngine.computeMonthHolidays(yearMonth, settings.selectedState))
 
     return combined
+      .filter {
+        settings.showAllIndia ||
+          it.region == IndiaRegion.ALL_INDIA ||
+          it.region == settings.selectedState.region
+      }
       .distinctBy { it.date to it.title }
       .sortedWith(compareBy<IndianHoliday> { it.date }.thenBy { it.category.priority })
       .groupBy { it.date }

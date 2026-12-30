@@ -12,8 +12,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.model.LunarSystem
 import com.example.ui.theme.isDarkThemeActive
 import java.time.LocalDate
 import java.time.YearMonth
@@ -26,11 +31,11 @@ fun CalendarScreen(
   onSelectYear: (Int) -> Unit,
   onPreviousMonth: () -> Unit,
   onNextMonth: () -> Unit,
-  onTogglePanchang: () -> Unit,
   onSelectDate: (LocalDate) -> Unit,
   onOpenSettings: () -> Unit,
 ) {
   val isDark = isDarkThemeActive(uiState.settings.themePreference)
+  var showHinduMonthsSheet by remember { mutableStateOf(false) }
 
   Scaffold(
     modifier = Modifier.fillMaxSize(),
@@ -39,11 +44,10 @@ fun CalendarScreen(
     topBar = {
       CalendarTopBar(
         currentYearMonth = uiState.currentYearMonth,
-        showPanchang = uiState.settings.showPanchangObservances,
         selectableYears = selectableYears,
         onSelectMonth = onSelectMonth,
         onSelectYear = onSelectYear,
-        onTogglePanchang = onTogglePanchang,
+        onOpenHinduMonths = { showHinduMonthsSheet = true },
         onOpenSettings = onOpenSettings,
       )
     },
@@ -71,8 +75,6 @@ fun CalendarScreen(
           today = uiState.today,
           selectedDate = uiState.selectedDate,
           selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
-          selectedPanchang = uiState.panchangByDate[uiState.selectedDate],
-          showPanchang = uiState.settings.showPanchangObservances,
           monthHolidays = uiState.monthHolidays,
           isDark = isDark,
           onSelectDate = onSelectDate,
@@ -103,6 +105,22 @@ fun CalendarScreen(
         }
       }
     }
+  }
+
+  if (showHinduMonthsSheet) {
+    val activeLunarSystem =
+      if (uiState.settings.showAllIndia) LunarSystem.PURNIMANTA
+      else uiState.settings.selectedState.lunarSystem
+    HinduMonthsSheet(
+      year = uiState.currentYearMonth.year,
+      today = uiState.today,
+      lunarSystem = activeLunarSystem,
+      onJumpToMonth = { ym ->
+        onSelectYear(ym.year)
+        onSelectMonth(ym.monthValue)
+      },
+      onDismiss = { showHinduMonthsSheet = false },
+    )
   }
 }
 

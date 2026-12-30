@@ -278,13 +278,12 @@ object HinduPanchangEngine {
           prevNakshatra = prevNakshatra,
         )
 
-      findGrahanOnDate(date, state)?.let { grahan ->
+      findGrahanOnDate(date, state)?.takeIf { it.isMajorEclipse }?.let { grahan ->
         results.add(
           IndianHoliday(
             date = date,
             title = grahan.title,
-            category =
-              if (grahan.isMajorEclipse) HolidayCategory.FESTIVAL else HolidayCategory.PANCHANG,
+            category = HolidayCategory.FESTIVAL,
             region = IndiaRegion.ALL_INDIA,
             stateTag = grahan.stateTag,
             summary = grahan.summary,
@@ -295,7 +294,6 @@ object HinduPanchangEngine {
       HinduFestivalRules.addSolarAndRegionalEvents(day, ctx, results)
       HinduFestivalRules.addLunarFestivals(day, ctx, results)
       HinduFestivalRules.addSikhAndKumbhEvents(day, ctx, results)
-      HinduFestivalRules.addDailyPanchangVrats(day, state, results)
 
       prevSunRashi = day.sunrise.sunRashi
       prevSunriseTithi = day.sunrise.tithi

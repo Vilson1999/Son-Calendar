@@ -12,6 +12,7 @@ class SettingsRepository(context: Context) {
     const val PREFS_NAME = "utsav_calendar_prefs"
     const val THEME_PREFERENCE = "theme_preference"
     const val COLOR_INTENSITY = "color_intensity"
+    const val SHOW_ALL_INDIA = "show_all_india"
     const val SELECTED_STATE = "selected_state"
     const val SHOW_PANCHANG = "show_panchang_observances"
     const val FOLDER_STATE_AREA_OPEN = "folder_state_area_open"
@@ -24,6 +25,7 @@ class SettingsRepository(context: Context) {
     return CalendarSettings(
       themePreference = readEnum(Keys.THEME_PREFERENCE, ThemePreference.entries, ThemePreference.SYSTEM),
       colorIntensity = readEnum(Keys.COLOR_INTENSITY, ColorIntensity.entries, ColorIntensity.VIVID),
+      showAllIndia = prefs.getBoolean(Keys.SHOW_ALL_INDIA, true),
       selectedState = readEnum(Keys.SELECTED_STATE, IndiaState.entries, IndiaState.UTTAR_PRADESH),
       showPanchangObservances = prefs.getBoolean(Keys.SHOW_PANCHANG, false),
       folderStateAreaOpen = prefs.getBoolean(Keys.FOLDER_STATE_AREA_OPEN, true),
@@ -40,6 +42,7 @@ class SettingsRepository(context: Context) {
     prefs.edit().apply {
       putString(Keys.THEME_PREFERENCE, settings.themePreference.name)
       putString(Keys.COLOR_INTENSITY, settings.colorIntensity.name)
+      putBoolean(Keys.SHOW_ALL_INDIA, settings.showAllIndia)
       putString(Keys.SELECTED_STATE, settings.selectedState.name)
       putBoolean(Keys.SHOW_PANCHANG, settings.showPanchangObservances)
       putBoolean(Keys.FOLDER_STATE_AREA_OPEN, settings.folderStateAreaOpen)

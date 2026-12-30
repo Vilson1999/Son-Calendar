@@ -53,11 +53,10 @@ import java.util.Locale
 @Composable
 internal fun CalendarTopBar(
   currentYearMonth: YearMonth,
-  showPanchang: Boolean,
   selectableYears: List<Int>,
   onSelectMonth: (Int) -> Unit,
   onSelectYear: (Int) -> Unit,
-  onTogglePanchang: () -> Unit,
+  onOpenHinduMonths: () -> Unit,
   onOpenSettings: () -> Unit,
 ) {
   var monthMenuExpanded by remember { mutableStateOf(false) }
@@ -75,57 +74,55 @@ internal fun CalendarTopBar(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
       IconButton(
-        onClick = onTogglePanchang,
+        onClick = onOpenHinduMonths,
         modifier =
           Modifier.align(Alignment.CenterStart)
             .minimumInteractiveComponentSize()
-            .testTag("swastika_panchang_button"),
+            .testTag("swastika_menu_button"),
       ) {
         Surface(
           shape = CircleShape,
-          color =
-            if (showPanchang) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-          border =
-            BorderStroke(
-              width = 1.dp,
-              color =
-                if (showPanchang) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-            ),
+          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
           modifier = Modifier.size(36.dp),
         ) {
           Box(contentAlignment = Alignment.Center) {
             Icon(
               painter = painterResource(R.drawable.ic_swastika),
-              contentDescription = stringResource(R.string.action_toggle_panchang),
-              tint =
-                if (showPanchang) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+              contentDescription = stringResource(R.string.action_hindu_months),
+              tint = MaterialTheme.colorScheme.primary,
               modifier = Modifier.size(20.dp),
             )
           }
         }
       }
 
-      Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-        modifier = Modifier.align(Alignment.Center).testTag("month_year_pill"),
+      Box(
+        modifier = Modifier.align(Alignment.Center),
+        contentAlignment = Alignment.Center,
       ) {
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = MaterialTheme.colorScheme.surfaceVariant,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+          modifier =
+            Modifier.matchParentSize()
+              .padding(vertical = 3.dp)
+              .testTag("month_year_pill"),
+        ) {}
+
         Row(
           verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+          modifier = Modifier.padding(horizontal = 2.dp),
         ) {
           Box {
             Row(
               verticalAlignment = Alignment.CenterVertically,
               modifier =
-                Modifier.clip(RoundedCornerShape(50))
+                Modifier.heightIn(min = 48.dp)
+                  .clip(RoundedCornerShape(50))
                   .clickable { monthMenuExpanded = true }
-                  .minimumInteractiveComponentSize()
-                  .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                  .padding(start = 11.dp, end = 5.dp)
                   .testTag("month_dropdown_button"),
             ) {
               Text(
@@ -136,12 +133,12 @@ internal fun CalendarTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
-              Spacer(modifier = Modifier.width(2.dp))
+              Spacer(modifier = Modifier.width(1.dp))
               Icon(
                 painter = painterResource(R.drawable.ic_arrow_drop_down),
                 contentDescription = stringResource(R.string.action_select_month),
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
               )
             }
 
@@ -154,7 +151,7 @@ internal fun CalendarTopBar(
           }
 
           VerticalDivider(
-            modifier = Modifier.height(22.dp),
+            modifier = Modifier.height(18.dp),
             thickness = 1.dp,
             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
           )
@@ -163,10 +160,10 @@ internal fun CalendarTopBar(
             Row(
               verticalAlignment = Alignment.CenterVertically,
               modifier =
-                Modifier.clip(RoundedCornerShape(50))
+                Modifier.heightIn(min = 48.dp)
+                  .clip(RoundedCornerShape(50))
                   .clickable { yearMenuExpanded = true }
-                  .minimumInteractiveComponentSize()
-                  .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+                  .padding(start = 8.dp, end = 6.dp)
                   .testTag("year_dropdown_button"),
             ) {
               Text(
@@ -179,7 +176,7 @@ internal fun CalendarTopBar(
                 painter = painterResource(R.drawable.ic_arrow_drop_down),
                 contentDescription = stringResource(R.string.action_select_year),
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
               )
             }
 

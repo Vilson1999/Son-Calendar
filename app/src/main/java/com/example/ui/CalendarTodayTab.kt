@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -46,7 +45,6 @@ import com.example.R
 import com.example.model.ColorIntensity
 import com.example.model.HolidayCategory
 import com.example.model.IndianHoliday
-import com.example.model.PanchangDayInfo
 import com.example.ui.theme.categoryAccentColor
 import com.example.ui.theme.resolveDayColorStyle
 import java.time.LocalDate
@@ -174,8 +172,6 @@ private fun NarrowLongPill(
 internal fun SelectedDayCard(
   selectedDate: LocalDate,
   holidays: List<IndianHoliday>,
-  panchang: PanchangDayInfo?,
-  showPanchang: Boolean,
   isDark: Boolean,
 ) {
   val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH) }
@@ -202,18 +198,6 @@ internal fun SelectedDayCard(
         fontWeight = FontWeight.Bold,
         color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
       )
-
-      if (panchang != null) {
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-          text =
-            "${panchang.masaName} ${panchang.paksha} ${panchang.tithiName} • ${panchang.nakshatraName}",
-          style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
-          fontWeight = FontWeight.Medium,
-          color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.testTag("panchang_lunar_date"),
-        )
-      }
 
       val dayFestivals =
         remember(holidays) { holidays.filter { it.category != HolidayCategory.PANCHANG } }
@@ -255,68 +239,6 @@ internal fun SelectedDayCard(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-
-      if (panchang != null && showPanchang) {
-        Spacer(modifier = Modifier.height(8.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-        Spacer(modifier = Modifier.height(8.dp))
-        Column(
-          verticalArrangement = Arrangement.spacedBy(3.dp),
-          modifier = Modifier.fillMaxWidth().testTag("panchang_timings"),
-        ) {
-          PanchangTimingRow(
-            label = "Grahan",
-            value = panchang.grahanNote ?: "None",
-            highlight = panchang.grahanNote != null,
-          )
-          PanchangTimingRow(
-            label = "Muhurat",
-            value =
-              "Abhijit ${panchang.abhijitMuhurat} • Brahma ${panchang.brahmaMuhurat} • Rahu ${panchang.rahuKaal}",
-          )
-          PanchangTimingRow(
-            label = "Lagna",
-            value = "${panchang.udayaLagna} • ${panchang.lagnaMuhuratNote}",
-          )
-          PanchangTimingRow(
-            label = "Snan/Daan",
-            value = panchang.snanDaanNote,
-          )
-          PanchangTimingRow(
-            label = "Vrat",
-            value = panchang.vratNote,
-          )
-        }
-      }
     }
-  }
-}
-
-@Composable
-private fun PanchangTimingRow(
-  label: String,
-  value: String,
-  highlight: Boolean = false,
-) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-    verticalAlignment = Alignment.Top,
-  ) {
-    Text(
-      text = "$label:",
-      style = MaterialTheme.typography.labelSmall,
-      fontWeight = FontWeight.Bold,
-      color = if (highlight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.width(66.dp),
-    )
-    Text(
-      text = value,
-      style = MaterialTheme.typography.bodySmall,
-      color =
-        if (highlight) MaterialTheme.colorScheme.error
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.weight(1f),
-    )
   }
 }

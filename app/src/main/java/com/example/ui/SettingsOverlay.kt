@@ -30,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -113,13 +112,62 @@ fun SettingsScreen(
             onUpdateSettings { it.copy(folderStateAreaOpen = !it.folderStateAreaOpen) }
           },
         ) {
+          val activeLabel =
+            if (settings.showAllIndia) {
+              stringResource(R.string.all_india_title)
+            } else {
+              "${settings.selectedState.displayName} • ${settings.selectedState.region.label}"
+            }
           Text(
-            text = "${settings.selectedState.displayName} • ${settings.selectedState.lunarSystem.label}",
+            text = activeLabel,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
           )
+
+          Surface(
+            onClick = { onUpdateSettings { it.copy(showAllIndia = true) } },
+            shape = RoundedCornerShape(10.dp),
+            color =
+              if (settings.showAllIndia) MaterialTheme.colorScheme.primaryContainer
+              else MaterialTheme.colorScheme.surfaceVariant,
+            border =
+              BorderStroke(
+                width = if (settings.showAllIndia) 1.5.dp else 1.dp,
+                color =
+                  if (settings.showAllIndia) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+              ),
+            modifier =
+              Modifier.fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .padding(bottom = 8.dp)
+                .testTag("state_item_all_india"),
+          ) {
+            Column(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center,
+            ) {
+              Text(
+                text = stringResource(R.string.all_india_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color =
+                  if (settings.showAllIndia) MaterialTheme.colorScheme.onPrimaryContainer
+                  else MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              Text(
+                text = stringResource(R.string.all_india_subtitle),
+                style = MaterialTheme.typography.labelSmall,
+                color =
+                  if (settings.showAllIndia) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                textAlign = TextAlign.Center,
+              )
+            }
+          }
 
           Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -131,9 +179,11 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
                 rowStates.forEach { state ->
-                  val selected = settings.selectedState == state
+                  val selected = !settings.showAllIndia && settings.selectedState == state
                   Surface(
-                    onClick = { onUpdateSettings { it.copy(selectedState = state) } },
+                    onClick = {
+                      onUpdateSettings { it.copy(showAllIndia = false, selectedState = state) }
+                    },
                     shape = RoundedCornerShape(8.dp),
                     color =
                       if (selected) MaterialTheme.colorScheme.primaryContainer
@@ -230,34 +280,6 @@ fun SettingsScreen(
                 modifier = Modifier.weight(1f),
               )
             }
-          }
-
-          Spacer(modifier = Modifier.height(12.dp))
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-              Text(
-                text = "Panchang",
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-              Text(
-                text = "Lagna, Grahan, Snan, Daan, Vrat, Muhurat",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-            Switch(
-              checked = settings.showPanchangObservances,
-              onCheckedChange = { checked ->
-                onUpdateSettings { it.copy(showPanchangObservances = checked) }
-              },
-              modifier = Modifier.testTag("panchang_toggle"),
-            )
           }
         }
       }

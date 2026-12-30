@@ -44,7 +44,6 @@ import com.example.R
 import com.example.model.ColorIntensity
 import com.example.model.HolidayCategory
 import com.example.model.IndianHoliday
-import com.example.model.PanchangDayInfo
 import com.example.ui.theme.categoryAccentColor
 import com.example.ui.theme.resolveDayColorStyle
 import java.time.LocalDate
@@ -103,8 +102,6 @@ internal fun CalendarDetailsAndHolidaysList(
   today: LocalDate,
   selectedDate: LocalDate,
   selectedDayHolidays: List<IndianHoliday>,
-  selectedPanchang: PanchangDayInfo?,
-  showPanchang: Boolean,
   monthHolidays: List<IndianHoliday>,
   isDark: Boolean,
   onSelectDate: (LocalDate) -> Unit,
@@ -138,8 +135,6 @@ internal fun CalendarDetailsAndHolidaysList(
             SelectedDayCard(
               selectedDate = selectedDate,
               holidays = selectedDayHolidays,
-              panchang = selectedPanchang,
-              showPanchang = showPanchang,
               isDark = isDark,
             )
           }
@@ -194,26 +189,7 @@ private fun AllHolidaysTabContent(
 
   Column(
     modifier = modifier,
-    verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Text(
-        text = stringResource(R.string.festivals_and_holidays),
-        style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
-        color = MaterialTheme.colorScheme.onBackground,
-      )
-      Text(
-        text = "${monthHolidays.size}",
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-      )
-    }
-
     LazyColumn(
       state = listState,
       modifier = Modifier.weight(1f).fillMaxWidth().testTag("month_holidays_list"),

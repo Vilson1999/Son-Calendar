@@ -1,18 +1,24 @@
 <resources>
     <string name="app_name">Son Calendar</string>
     <string name="app_label">calendar</string>
-    <string name="action_toggle_panchang">Toggle Panchang</string>
     <string name="action_select_month">Select month</string>
     <string name="action_select_year">Select year</string>
     <string name="action_settings">Settings</string>
     <string name="action_back">Back</string>
     <string name="settings_title">Calendar Settings</string>
-    <string name="folder_state_area">State &amp; Panchang Area (28 States)</string>
-    <string name="folder_appearance">Appearance &amp; Panchang</string>
+    <string name="folder_state_area">Holidays &amp; Festivals Area</string>
+    <string name="all_india_title">All India</string>
+    <string name="all_india_subtitle">Show all national, religious &amp; regional festivals</string>
+    <string name="folder_appearance">Appearance</string>
     <string name="about_developer_name">Vilson Sonkar</string>
-    <string name="festivals_and_holidays">All India Festivals &amp; Holidays</string>
     <string name="tab_today">Today</string>
     <string name="tab_all">All</string>
     <string name="no_festival_today">No festival or holiday on this date</string>
     <string name="no_holidays_month">No festivals or holidays this month</string>
+    <string name="action_hindu_months">Hindu months and sacred periods</string>
+    <string name="hindu_months_title">Hindu Months &amp; Periods</string>
+    <string name="section_sacred_periods">Sacred Periods (Khar Maas, Malmaas, Kartik…)</string>
+    <string name="section_hindu_months">Hindu Months (Start – End)</string>
+    <string name="badge_active_now">Active</string>
+    <string name="no_malmaas_year">No Malmaas (Adhika Maas) in this year</string>
 </resources>

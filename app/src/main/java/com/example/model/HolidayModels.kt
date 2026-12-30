@@ -108,6 +108,7 @@ data class PanchangDayInfo(
 data class CalendarSettings(
   val themePreference: ThemePreference = ThemePreference.SYSTEM,
   val colorIntensity: ColorIntensity = ColorIntensity.VIVID,
+  val showAllIndia: Boolean = true,
   val selectedState: IndiaState = IndiaState.UTTAR_PRADESH,
   val showPanchangObservances: Boolean = false,
   val folderStateAreaOpen: Boolean = true,
