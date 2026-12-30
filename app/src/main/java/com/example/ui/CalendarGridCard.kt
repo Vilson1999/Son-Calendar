@@ -190,19 +190,21 @@ internal fun SingleMonthCalendarCard(
       colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
       border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
       elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-      modifier =
-        Modifier.fillMaxWidth().graphicsLayer {
-          rotationY = activeRotationY
-          scaleX = activeScale
-          scaleY = activeScale
-          alpha = activeAlpha
-          cameraDistance = 14f * density
-        },
+      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)),
     ) {
       Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
         Column(
           verticalArrangement = Arrangement.spacedBy(5.dp),
-          modifier = Modifier.fillMaxWidth().testTag("vertical_weekday_grid"),
+          modifier =
+            Modifier.fillMaxWidth()
+              .graphicsLayer {
+                rotationY = activeRotationY
+                scaleX = activeScale
+                scaleY = activeScale
+                alpha = activeAlpha
+                cameraDistance = 14f * density
+              }
+              .testTag("vertical_weekday_grid"),
         ) {
           SUNDAY_FIRST_HEADERS.forEachIndexed { dayRowIndex, dayLabel ->
             val isSunday = dayRowIndex == 0
