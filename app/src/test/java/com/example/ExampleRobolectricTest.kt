@@ -323,8 +323,11 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("panchang_timings").assertDoesNotExist()
     composeTestRule
       .onNodeWithTag("month_holidays_list")
-      .performScrollToNode(hasText("Chandra Grahan", substring = true))
-    composeTestRule.onNodeWithText("Chandra Grahan", substring = true).assertIsDisplayed()
+      .performScrollToNode(hasTestTag("holiday_date_card_2026-03-03"))
+    composeTestRule
+      .onNodeWithTag("holiday_date_card_2026-03-03")
+      .assertIsDisplayed()
+      .assert(hasText("Chandra Grahan", substring = true))
     composeTestRule
       .onNodeWithTag("month_holidays_list")
       .performScrollToNode(hasText("Holi (Dhulandi)"))
