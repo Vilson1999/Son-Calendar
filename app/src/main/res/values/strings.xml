@@ -21,4 +21,6 @@
     <string name="section_hindu_months">Hindu Months (Start – End)</string>
     <string name="badge_active_now">Active</string>
     <string name="no_malmaas_year">No Malmaas (Adhika Maas) in this year</string>
+    <string name="heading_hindu_month">Hindu Month</string>
+    <string name="no_active_period_day">No special sacred period on this date</string>
 </resources>

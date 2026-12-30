@@ -42,9 +42,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.HinduMonthPeriodEngine
 import com.example.model.ColorIntensity
 import com.example.model.HolidayCategory
 import com.example.model.IndianHoliday
+import com.example.model.LunarSystem
 import com.example.ui.theme.categoryAccentColor
 import com.example.ui.theme.resolveDayColorStyle
 import java.time.LocalDate
@@ -236,6 +238,127 @@ internal fun SelectedDayCard(
         Text(
           text = stringResource(R.string.no_festival_today),
           style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+internal fun SelectedDayHinduMonthCard(
+  selectedDate: LocalDate,
+  lunarSystem: LunarSystem,
+  onClick: () -> Unit,
+) {
+  val periods =
+    remember(selectedDate.year, lunarSystem) {
+      HinduMonthPeriodEngine.getYearPeriods(selectedDate.year, lunarSystem)
+    }
+  val activeMonth =
+    remember(periods, selectedDate) {
+      periods.months.firstOrNull { !selectedDate.isBefore(it.startDate) && !selectedDate.isAfter(it.endDate) }
+    }
+  val activePeriods =
+    remember(periods, selectedDate) {
+      periods.sacredPeriods.filter { !selectedDate.isBefore(it.startDate) && !selectedDate.isAfter(it.endDate) }
+    }
+  val dateFmt = remember { DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH) }
+
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(12.dp),
+    color = MaterialTheme.colorScheme.surface,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+    modifier = Modifier.fillMaxWidth().testTag("selected_day_hindu_month_card"),
+  ) {
+    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Icon(
+          painter = painterResource(R.drawable.ic_swastika),
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(18.dp),
+        )
+        Text(
+          text = stringResource(R.string.heading_hindu_month),
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.weight(1f),
+        )
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+      HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+      Spacer(modifier = Modifier.height(8.dp))
+
+      if (activeMonth != null) {
+        Text(
+          text = activeMonth.name,
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.testTag("selected_day_hindu_month_name"),
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+          text = "${activeMonth.startDate.format(dateFmt)} – ${activeMonth.endDate.format(dateFmt)}",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
+      Spacer(modifier = Modifier.height(10.dp))
+
+      if (activePeriods.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          activePeriods.forEach { period ->
+            Surface(
+              shape = RoundedCornerShape(8.dp),
+              color =
+                if (period.isHighlighted) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+              border =
+                BorderStroke(
+                  width = 1.dp,
+                  color =
+                    if (period.isHighlighted) MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                ),
+              modifier = Modifier.fillMaxWidth().testTag("selected_day_period_${period.title}"),
+            ) {
+              Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Text(
+                  text = period.title,
+                  style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                  text = period.subtitle,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                  text = "${period.startDate.format(dateFmt)} – ${period.endDate.format(dateFmt)}",
+                  style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                  fontWeight = FontWeight.SemiBold,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
+            }
+          }
+        }
+      } else {
+        Text(
+          text = stringResource(R.string.no_active_period_day),
+          style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }

@@ -84,18 +84,6 @@ internal fun HinduMonthsSheet(
           color = MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.weight(1f),
         )
-        Surface(
-          shape = RoundedCornerShape(50),
-          color = MaterialTheme.colorScheme.primaryContainer,
-        ) {
-          Text(
-            text = periods.lunarSystemLabel,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-          )
-        }
       }
 
       HorizontalDivider(

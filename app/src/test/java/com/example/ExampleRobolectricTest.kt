@@ -263,6 +263,62 @@ class ExampleRobolectricTest {
   }
 
   @Test
+  fun `today tab displays hindu month and active periods below selected day card`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = IndianHolidayRepository(context)
+    val ym = YearMonth.of(2026, 8)
+    val selectedDate = LocalDate.of(2026, 8, 15)
+    val settings = CalendarSettings(showAllIndia = true)
+    val holidaysMap = repo.getHolidaysForMonth(ym, settings)
+
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        CalendarScreen(
+          uiState =
+            CalendarUiState(
+              currentYearMonth = ym,
+              selectedDate = selectedDate,
+              today = selectedDate,
+              holidaysByDate = holidaysMap,
+              monthHolidays = holidaysMap.values.flatten(),
+              settings = settings,
+              isInitialized = true,
+            ),
+          selectableYears = (1980..2050).toList(),
+          onSelectMonth = {},
+          onSelectYear = {},
+          onPreviousMonth = {},
+          onNextMonth = {},
+          onSelectDate = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    val dayCardBounds =
+      composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    val monthCardNode = composeTestRule.onNodeWithTag("selected_day_hindu_month_card")
+    val monthCardBounds = monthCardNode.fetchSemanticsNode().boundsInRoot
+    assertTrue(
+      "Expected Hindu Month card below selected day card ($monthCardBounds vs $dayCardBounds)",
+      monthCardBounds.top >= dayCardBounds.bottom - 2f,
+    )
+    monthCardNode.performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Hindu Month", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("selected_day_hindu_month_name", useUnmergedTree = true).assertIsDisplayed()
+    val expectedPeriods =
+      com.example.data.HinduMonthPeriodEngine
+        .getYearPeriods(selectedDate.year, com.example.model.LunarSystem.PURNIMANTA)
+        .sacredPeriods
+        .filter { !selectedDate.isBefore(it.startDate) && !selectedDate.isAfter(it.endDate) }
+    assertTrue("Expected at least one active period on 2026-08-15", expectedPeriods.isNotEmpty())
+    composeTestRule
+      .onNodeWithTag("selected_day_period_${expectedPeriods.first().title}", useUnmergedTree = true)
+      .performScrollTo()
+      .assertIsDisplayed()
+  }
+
+  @Test
   fun `grahan day and holi still show in monthly holidays list without panchang rows`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val repo = IndianHolidayRepository(context)

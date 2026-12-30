@@ -35,6 +35,9 @@ fun CalendarScreen(
   onOpenSettings: () -> Unit,
 ) {
   val isDark = isDarkThemeActive(uiState.settings.themePreference)
+  val activeLunarSystem =
+    if (uiState.settings.showAllIndia) LunarSystem.PURNIMANTA
+    else uiState.settings.selectedState.lunarSystem
   var showHinduMonthsSheet by remember { mutableStateOf(false) }
 
   Scaffold(
@@ -76,8 +79,10 @@ fun CalendarScreen(
           selectedDate = uiState.selectedDate,
           selectedDayHolidays = uiState.holidaysByDate[uiState.selectedDate].orEmpty(),
           monthHolidays = uiState.monthHolidays,
+          lunarSystem = activeLunarSystem,
           isDark = isDark,
           onSelectDate = onSelectDate,
+          onOpenHinduMonths = { showHinduMonthsSheet = true },
           modifier = paneModifier,
         )
       }
@@ -108,9 +113,6 @@ fun CalendarScreen(
   }
 
   if (showHinduMonthsSheet) {
-    val activeLunarSystem =
-      if (uiState.settings.showAllIndia) LunarSystem.PURNIMANTA
-      else uiState.settings.selectedState.lunarSystem
     HinduMonthsSheet(
       year = uiState.currentYearMonth.year,
       today = uiState.today,

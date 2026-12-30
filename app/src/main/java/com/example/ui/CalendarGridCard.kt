@@ -1,9 +1,11 @@
 package com.example.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,14 +33,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +61,14 @@ import com.example.ui.theme.resolveDayColorStyle
 import com.example.ui.theme.resolveWeekdayHeaderColors
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 private val SUNDAY_FIRST_HEADERS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+private const val FLIP_SWIPE_THRESHOLD_PX = 85f
+private const val FLIP_HALF_DURATION_MS = 190
+private const val MAX_DRAG_TILT_DEG = 20f
 
 @Composable
 internal fun SingleMonthCalendarCard(
@@ -69,12 +84,62 @@ internal fun SingleMonthCalendarCard(
 ) {
   val currentOnPreviousMonth by rememberUpdatedState(onPreviousMonth)
   val currentOnNextMonth by rememberUpdatedState(onNextMonth)
+  val latestHolidays by rememberUpdatedState(holidaysByDate)
+  val scope = rememberCoroutineScope()
+  val density = LocalDensity.current.density
 
-  Card(
-    shape = RoundedCornerShape(14.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+  // Snapshot the visible month/holidays so the outgoing face stays intact until edge-on (90°).
+  var displayedYearMonth by remember { mutableStateOf(yearMonth) }
+  var displayedHolidays by remember { mutableStateOf(holidaysByDate) }
+  var flipDirection by remember { mutableFloatStateOf(1f) } // +1 next (left swipe), -1 prev (right swipe)
+
+  val flipProgress = remember { Animatable(0f) } // 0° -> 90° (out) -> 180° (in)
+  val dragTilt = remember { Animatable(0f) } // subtle live tilt while dragging horizontally
+
+  LaunchedEffect(yearMonth, holidaysByDate) {
+    if (yearMonth == displayedYearMonth) {
+      displayedHolidays = holidaysByDate
+    }
+  }
+
+  LaunchedEffect(yearMonth) {
+    if (yearMonth == displayedYearMonth) return@LaunchedEffect
+    val direction = if (yearMonth.isAfter(displayedYearMonth)) 1f else -1f
+    flipDirection = direction
+    // Carry any live finger tilt smoothly into the outgoing half of the flip.
+    val initialOut = (abs(dragTilt.value)).coerceIn(0f, 30f)
+    dragTilt.snapTo(0f)
+    flipProgress.snapTo(initialOut)
+    flipProgress.animateTo(
+      targetValue = 90f,
+      animationSpec = tween(durationMillis = FLIP_HALF_DURATION_MS, easing = FastOutSlowInEasing),
+    )
+    displayedYearMonth = yearMonth
+    displayedHolidays = latestHolidays
+    flipProgress.animateTo(
+      targetValue = 180f,
+      animationSpec = tween(durationMillis = FLIP_HALF_DURATION_MS + 30, easing = FastOutSlowInEasing),
+    )
+    flipProgress.snapTo(0f)
+  }
+
+  val progress = flipProgress.value
+  val isFlipping = progress > 0f && progress < 180f
+  val activeRotationY =
+    if (isFlipping) {
+      if (progress <= 90f) -flipDirection * progress
+      else flipDirection * (180f - progress)
+    } else {
+      dragTilt.value
+    }
+  // Subtle depth shrink & alpha fade right near edge-on (90°) for crisp 3D polish.
+  val edgeFactor =
+    if (isFlipping) sin((progress * Math.PI / 180.0)).toFloat().coerceIn(0f, 1f) else 0f
+  val activeScale = 1f - 0.055f * edgeFactor
+  val activeAlpha = if (isFlipping) (1f - 0.35f * edgeFactor).coerceIn(0.6f, 1f) else 1f
+  val grid = remember(displayedYearMonth) { buildVerticalWeekdayGrid(displayedYearMonth) }
+
+  Box(
     modifier =
       Modifier.fillMaxWidth()
         .pointerInput(Unit) {
@@ -90,25 +155,51 @@ internal fun SingleMonthCalendarCard(
               horizontalDrag(dragStart.id) { change ->
                 totalDragX += change.positionChange().x
                 change.consume()
+                val tiltTarget = (totalDragX / 12f).coerceIn(-MAX_DRAG_TILT_DEG, MAX_DRAG_TILT_DEG)
+                scope.launch {
+                  if (!flipProgress.isRunning) {
+                    dragTilt.snapTo(tiltTarget)
+                  }
+                }
               }
-              if (totalDragX > 85f) {
-                currentOnPreviousMonth()
-              } else if (totalDragX < -85f) {
-                currentOnNextMonth()
+              when {
+                totalDragX > FLIP_SWIPE_THRESHOLD_PX -> currentOnPreviousMonth()
+                totalDragX < -FLIP_SWIPE_THRESHOLD_PX -> currentOnNextMonth()
+                else ->
+                  scope.launch {
+                    dragTilt.animateTo(
+                      targetValue = 0f,
+                      animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    )
+                  }
+              }
+            } else {
+              scope.launch {
+                dragTilt.animateTo(
+                  targetValue = 0f,
+                  animationSpec = tween(durationMillis = 120, easing = LinearEasing),
+                )
               }
             }
           }
         }
         .testTag("calendar_month_card"),
   ) {
-    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
-      AnimatedContent(
-        targetState = yearMonth,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
-        label = "SingleMonthTransition",
-      ) { activeYm ->
-        val grid = remember(activeYm) { buildVerticalWeekdayGrid(activeYm) }
-
+    Card(
+      shape = RoundedCornerShape(14.dp),
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+      elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+      modifier =
+        Modifier.fillMaxWidth().graphicsLayer {
+          rotationY = activeRotationY
+          scaleX = activeScale
+          scaleY = activeScale
+          alpha = activeAlpha
+          cameraDistance = 14f * density
+        },
+    ) {
+      Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
         Column(
           verticalArrangement = Arrangement.spacedBy(5.dp),
           modifier = Modifier.fillMaxWidth().testTag("vertical_weekday_grid"),
@@ -153,7 +244,7 @@ internal fun SingleMonthCalendarCard(
                 if (date == null) {
                   Spacer(modifier = Modifier.weight(1f).height(43.dp))
                 } else {
-                  val dayHolidays = holidaysByDate[date].orEmpty()
+                  val dayHolidays = displayedHolidays[date].orEmpty()
                   DayCell(
                     date = date,
                     isToday = date == today,

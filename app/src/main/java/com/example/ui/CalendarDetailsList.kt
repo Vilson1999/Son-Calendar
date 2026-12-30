@@ -44,6 +44,7 @@ import com.example.R
 import com.example.model.ColorIntensity
 import com.example.model.HolidayCategory
 import com.example.model.IndianHoliday
+import com.example.model.LunarSystem
 import com.example.ui.theme.categoryAccentColor
 import com.example.ui.theme.resolveDayColorStyle
 import java.time.LocalDate
@@ -103,8 +104,10 @@ internal fun CalendarDetailsAndHolidaysList(
   selectedDate: LocalDate,
   selectedDayHolidays: List<IndianHoliday>,
   monthHolidays: List<IndianHoliday>,
+  lunarSystem: LunarSystem,
   isDark: Boolean,
   onSelectDate: (LocalDate) -> Unit,
+  onOpenHinduMonths: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val pagerState = rememberPagerState(initialPage = 0, pageCount = { DetailsTab.entries.size })
@@ -131,11 +134,17 @@ internal fun CalendarDetailsAndHolidaysList(
               Modifier.fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             SelectedDayCard(
               selectedDate = selectedDate,
               holidays = selectedDayHolidays,
               isDark = isDark,
+            )
+            SelectedDayHinduMonthCard(
+              selectedDate = selectedDate,
+              lunarSystem = lunarSystem,
+              onClick = onOpenHinduMonths,
             )
           }
         }
