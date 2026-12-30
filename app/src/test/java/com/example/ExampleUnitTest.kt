@@ -240,10 +240,15 @@ class ExampleUnitTest {
       0,
       com.example.ui.firstUpcomingHolidayGroupIndex(YearMonth.of(2027, 1), LocalDate.of(2026, 12, 4), dates),
     )
-    // Past all festivals in the month -> falls back cleanly to index 0
+    // Past all festivals in the month -> scrolls to most recent previous festival (index 4 / day 25)
+    assertEquals(
+      dates.lastIndex,
+      com.example.ui.firstUpcomingHolidayGroupIndex(ym, LocalDate.of(2026, 12, 30), dates),
+    )
+    // Empty list -> safely returns 0
     assertEquals(
       0,
-      com.example.ui.firstUpcomingHolidayGroupIndex(ym, LocalDate.of(2026, 12, 30), dates),
+      com.example.ui.firstUpcomingHolidayGroupIndex(ym, LocalDate.of(2026, 12, 30), emptyList()),
     )
   }
 

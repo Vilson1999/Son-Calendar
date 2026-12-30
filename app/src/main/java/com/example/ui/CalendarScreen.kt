@@ -139,7 +139,8 @@ fun CalendarScreen(
 
 /**
  * Returns the index of the first date group on or after [today] when viewing the current month,
- * or 0 when viewing another month or when no upcoming observances remain in the month.
+ * the last (most recent previous) date group if no upcoming observances remain in the month,
+ * or 0 when viewing another month or when the list is empty.
  */
 internal fun firstUpcomingHolidayGroupIndex(
   currentYearMonth: YearMonth,
@@ -147,5 +148,6 @@ internal fun firstUpcomingHolidayGroupIndex(
   groupedDates: List<LocalDate>,
 ): Int {
   if (currentYearMonth != YearMonth.from(today) || groupedDates.isEmpty()) return 0
-  return groupedDates.indexOfFirst { !it.isBefore(today) }.coerceAtLeast(0)
+  val upcomingIndex = groupedDates.indexOfFirst { !it.isBefore(today) }
+  return if (upcomingIndex >= 0) upcomingIndex else groupedDates.lastIndex
 }

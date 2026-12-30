@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -274,8 +275,12 @@ internal fun CalendarDetailsAndHolidaysList(
         groupedDates = groupedByDate.map { it.first },
       )
     }
+  val pinLastItemAtTop =
+    currentYearMonth == YearMonth.from(today) &&
+      groupedByDate.isNotEmpty() &&
+      targetScrollIndex == groupedByDate.lastIndex
   val listState = rememberLazyListState(initialFirstVisibleItemIndex = targetScrollIndex)
-  LaunchedEffect(currentYearMonth, targetScrollIndex) {
+  LaunchedEffect(currentYearMonth, targetScrollIndex, pinLastItemAtTop) {
     listState.scrollToItem(targetScrollIndex)
   }
 
@@ -316,12 +321,19 @@ internal fun CalendarDetailsAndHolidaysList(
       )
     }
 
-    LazyColumn(
-      state = listState,
-      modifier = Modifier.weight(1f).fillMaxWidth().testTag("month_holidays_list"),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-      contentPadding = PaddingValues(bottom = 20.dp),
-    ) {
+    BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+      val bottomPadding =
+        if (pinLastItemAtTop) {
+          (maxHeight - 66.dp).coerceAtLeast(20.dp)
+        } else {
+          20.dp
+        }
+      LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().testTag("month_holidays_list"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(bottom = bottomPadding),
+      ) {
       if (groupedByDate.isNotEmpty()) {
         items(
           items = groupedByDate,
@@ -445,6 +457,7 @@ internal fun CalendarDetailsAndHolidaysList(
             }
           }
         }
+      }
       }
     }
   }
