@@ -2,15 +2,11 @@ package com.example.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,8 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -34,9 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,9 +49,9 @@ import com.example.ui.theme.categoryAccentColor
 import com.example.ui.theme.resolveDayColorStyle
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @DrawableRes
 internal fun resolveHolidayIconRes(holiday: IndianHoliday): Int {
@@ -101,114 +98,61 @@ internal fun resolveHolidayIconRes(holiday: IndianHoliday): Int {
 }
 
 @Composable
-private fun SelectedDayCard(
+internal fun CalendarDetailsAndHolidaysList(
+  currentYearMonth: YearMonth,
+  today: LocalDate,
   selectedDate: LocalDate,
-  holidays: List<IndianHoliday>,
-  panchang: PanchangDayInfo?,
+  selectedDayHolidays: List<IndianHoliday>,
+  selectedPanchang: PanchangDayInfo?,
   showPanchang: Boolean,
+  monthHolidays: List<IndianHoliday>,
   isDark: Boolean,
+  onSelectDate: (LocalDate) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH) }
-  val primaryCategory = holidays.minByOrNull { it.category.priority }?.category
-  val style =
-    resolveDayColorStyle(
-      primaryCategory = primaryCategory,
-      isSunday = selectedDate.dayOfWeek.value == 7,
-      isDark = isDark,
-      intensity = ColorIntensity.SOFT,
+  val pagerState = rememberPagerState(initialPage = 0, pageCount = { DetailsTab.entries.size })
+  val scope = rememberCoroutineScope()
+  val selectedTab = DetailsTab.entries[pagerState.currentPage]
+
+  Column(modifier = modifier.fillMaxWidth()) {
+    CalendarTabPills(
+      selectedTab = selectedTab,
+      onSelectTab = { tab ->
+        scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+      },
     )
 
-  Surface(
-    shape = RoundedCornerShape(12.dp),
-    color = style?.background ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-    border =
-      BorderStroke(1.dp, (style?.accent ?: MaterialTheme.colorScheme.outline).copy(alpha = 0.35f)),
-    modifier = Modifier.fillMaxWidth().testTag("selected_day_card"),
-  ) {
-    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-      Text(
-        text = selectedDate.format(dateFormatter),
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Bold,
-        color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-
-      if (panchang != null) {
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-          text =
-            "${panchang.masaName} ${panchang.paksha} ${panchang.tithiName} • ${panchang.nakshatraName}",
-          style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp),
-          fontWeight = FontWeight.Medium,
-          color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.testTag("panchang_lunar_date"),
-        )
-      }
-
-      val dayFestivals =
-        remember(holidays) { holidays.filter { it.category != HolidayCategory.PANCHANG } }
-      if (dayFestivals.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(6.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-        Spacer(modifier = Modifier.height(6.dp))
-        dayFestivals.forEachIndexed { idx, holiday ->
-          if (idx > 0) Spacer(modifier = Modifier.height(6.dp))
-          Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    HorizontalPager(
+      state = pagerState,
+      modifier = Modifier.weight(1f).fillMaxWidth().testTag("details_tab_pager"),
+      verticalAlignment = Alignment.Top,
+    ) { page ->
+      when (DetailsTab.entries[page]) {
+        DetailsTab.TODAY -> {
+          Column(
+            modifier =
+              Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(top = 4.dp, bottom = 20.dp),
           ) {
-            Box(
-              modifier =
-                Modifier.padding(top = 6.dp)
-                  .size(8.dp)
-                  .clip(CircleShape)
-                  .background(categoryAccentColor(holiday.category, isDark))
+            SelectedDayCard(
+              selectedDate = selectedDate,
+              holidays = selectedDayHolidays,
+              panchang = selectedPanchang,
+              showPanchang = showPanchang,
+              isDark = isDark,
             )
-            Column(modifier = Modifier.weight(1f)) {
-              Text(
-                text = holiday.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-              Text(
-                text = "${holiday.category.label} • ${holiday.stateTag}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
           }
         }
-      }
-
-      if (panchang != null && showPanchang) {
-        Spacer(modifier = Modifier.height(6.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-        Spacer(modifier = Modifier.height(6.dp))
-        Column(
-          verticalArrangement = Arrangement.spacedBy(2.dp),
-          modifier = Modifier.fillMaxWidth().testTag("panchang_timings"),
-        ) {
-          PanchangTimingRow(
-            label = "Grahan",
-            value = panchang.grahanNote ?: "None",
-            highlight = panchang.grahanNote != null,
-          )
-          PanchangTimingRow(
-            label = "Muhurat",
-            value =
-              "Abhijit ${panchang.abhijitMuhurat} • Brahma ${panchang.brahmaMuhurat} • Rahu ${panchang.rahuKaal}",
-          )
-          PanchangTimingRow(
-            label = "Lagna",
-            value = "${panchang.udayaLagna} • ${panchang.lagnaMuhuratNote}",
-          )
-          PanchangTimingRow(
-            label = "Snan/Daan",
-            value = panchang.snanDaanNote,
-          )
-          PanchangTimingRow(
-            label = "Vrat",
-            value = panchang.vratNote,
+        DetailsTab.ALL -> {
+          AllHolidaysTabContent(
+            currentYearMonth = currentYearMonth,
+            today = today,
+            selectedDate = selectedDate,
+            monthHolidays = monthHolidays,
+            isDark = isDark,
+            onSelectDate = onSelectDate,
+            modifier = Modifier.fillMaxSize().padding(top = 4.dp),
           )
         }
       }
@@ -217,42 +161,10 @@ private fun SelectedDayCard(
 }
 
 @Composable
-private fun PanchangTimingRow(
-  label: String,
-  value: String,
-  highlight: Boolean = false,
-) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-    verticalAlignment = Alignment.Top,
-  ) {
-    Text(
-      text = "$label:",
-      style = MaterialTheme.typography.labelSmall,
-      fontWeight = FontWeight.Bold,
-      color = if (highlight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.width(66.dp),
-    )
-    Text(
-      text = value,
-      style = MaterialTheme.typography.bodySmall,
-      color =
-        if (highlight) MaterialTheme.colorScheme.error
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.weight(1f),
-    )
-  }
-}
-
-@Composable
-internal fun CalendarDetailsAndHolidaysList(
+private fun AllHolidaysTabContent(
   currentYearMonth: YearMonth,
   today: LocalDate,
   selectedDate: LocalDate,
-  selectedDayHolidays: List<IndianHoliday>,
-  selectedPanchang: PanchangDayInfo?,
-  showPanchang: Boolean,
   monthHolidays: List<IndianHoliday>,
   isDark: Boolean,
   onSelectDate: (LocalDate) -> Unit,
@@ -275,34 +187,15 @@ internal fun CalendarDetailsAndHolidaysList(
         groupedDates = groupedByDate.map { it.first },
       )
     }
-  val pinLastItemAtTop =
-    currentYearMonth == YearMonth.from(today) &&
-      groupedByDate.isNotEmpty() &&
-      targetScrollIndex == groupedByDate.lastIndex
   val listState = rememberLazyListState(initialFirstVisibleItemIndex = targetScrollIndex)
-  LaunchedEffect(currentYearMonth, targetScrollIndex, pinLastItemAtTop) {
+  LaunchedEffect(currentYearMonth, targetScrollIndex) {
     listState.scrollToItem(targetScrollIndex)
   }
 
   Column(
-    modifier = modifier.fillMaxWidth(),
+    modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Box(
-      modifier =
-        Modifier.fillMaxWidth()
-          .heightIn(max = 220.dp)
-          .verticalScroll(rememberScrollState()),
-    ) {
-      SelectedDayCard(
-        selectedDate = selectedDate,
-        holidays = selectedDayHolidays,
-        panchang = selectedPanchang,
-        showPanchang = showPanchang,
-        isDark = isDark,
-      )
-    }
-
     Row(
       modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -321,136 +214,139 @@ internal fun CalendarDetailsAndHolidaysList(
       )
     }
 
-    BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-      val bottomPadding =
-        if (pinLastItemAtTop) {
-          (maxHeight - 66.dp).coerceAtLeast(20.dp)
-        } else {
-          20.dp
-        }
-      LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().testTag("month_holidays_list"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(bottom = bottomPadding),
-      ) {
-      if (groupedByDate.isNotEmpty()) {
-        items(
-          items = groupedByDate,
-          key = { (date, _) -> date.toString() },
-        ) { (date, dayHolidays) ->
-          val primaryHoliday =
-            dayHolidays.minByOrNull { it.category.priority } ?: dayHolidays.first()
-          val style =
-            resolveDayColorStyle(
-              primaryCategory = primaryHoliday.category,
-              isSunday = date.dayOfWeek.value == 7,
-              isDark = isDark,
-              intensity = ColorIntensity.SOFT,
+    LazyColumn(
+      state = listState,
+      modifier = Modifier.weight(1f).fillMaxWidth().testTag("month_holidays_list"),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+      contentPadding = PaddingValues(bottom = 20.dp),
+    ) {
+        if (groupedByDate.isEmpty()) {
+          item(key = "empty_month") {
+            Text(
+              text = stringResource(R.string.no_holidays_month),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(vertical = 12.dp),
             )
-          val isDateSelected = date == selectedDate
+          }
+        } else {
+          items(
+            items = groupedByDate,
+            key = { (date, _) -> date.toString() },
+          ) { (date, dayHolidays) ->
+            val primaryHoliday =
+              dayHolidays.minByOrNull { it.category.priority } ?: dayHolidays.first()
+            val style =
+              resolveDayColorStyle(
+                primaryCategory = primaryHoliday.category,
+                isSunday = date.dayOfWeek.value == 7,
+                isDark = isDark,
+                intensity = ColorIntensity.SOFT,
+              )
+            val isDateSelected = date == selectedDate
 
-          Surface(
-            onClick = { onSelectDate(date) },
-            shape = RoundedCornerShape(10.dp),
-            color =
-              if (isDateSelected) {
-                style?.background ?: MaterialTheme.colorScheme.primaryContainer
-              } else {
-                MaterialTheme.colorScheme.surface
-              },
-            border =
-              BorderStroke(
-                width = if (isDateSelected) 1.5.dp else 1.dp,
-                color =
-                  if (isDateSelected) {
-                    style?.accent ?: MaterialTheme.colorScheme.primary
-                  } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                  },
-              ),
-            modifier = Modifier.fillMaxWidth().testTag("holiday_date_card_$date"),
-          ) {
-            val hasMultiple = dayHolidays.size > 1
-            Row(
-              modifier =
-                Modifier.fillMaxWidth()
-                  .then(if (hasMultiple) Modifier.height(IntrinsicSize.Min) else Modifier)
-                  .padding(horizontal = 12.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Surface(
+              onClick = { onSelectDate(date) },
+              shape = RoundedCornerShape(10.dp),
+              color =
+                if (isDateSelected) {
+                  style?.background ?: MaterialTheme.colorScheme.primaryContainer
+                } else {
+                  MaterialTheme.colorScheme.surface
+                },
+              border =
+                BorderStroke(
+                  width = if (isDateSelected) 1.5.dp else 1.dp,
+                  color =
+                    if (isDateSelected) {
+                      style?.accent ?: MaterialTheme.colorScheme.primary
+                    } else {
+                      MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    },
+                ),
+              modifier = Modifier.fillMaxWidth().testTag("holiday_date_card_$date"),
             ) {
-              Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = style?.badgeBackground ?: MaterialTheme.colorScheme.surfaceVariant,
+              val hasMultiple = dayHolidays.size > 1
+              Row(
                 modifier =
-                  if (hasMultiple) {
-                    Modifier.width(46.dp)
-                      .fillMaxHeight()
-                      .heightIn(min = 46.dp)
-                      .testTag("holiday_date_badge_$date")
-                  } else {
-                    Modifier.size(width = 46.dp, height = 46.dp)
-                      .testTag("holiday_date_badge_$date")
-                  },
+                  Modifier.fillMaxWidth()
+                    .then(if (hasMultiple) Modifier.height(IntrinsicSize.Min) else Modifier)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
-                Column(
-                  horizontalAlignment = Alignment.CenterHorizontally,
-                  verticalArrangement = Arrangement.Center,
-                  modifier = Modifier.fillMaxSize(),
+                Surface(
+                  shape = RoundedCornerShape(8.dp),
+                  color = style?.badgeBackground ?: MaterialTheme.colorScheme.surfaceVariant,
+                  modifier =
+                    if (hasMultiple) {
+                      Modifier.width(46.dp)
+                        .fillMaxHeight()
+                        .heightIn(min = 46.dp)
+                        .testTag("holiday_date_badge_$date")
+                    } else {
+                      Modifier.size(width = 46.dp, height = 46.dp)
+                        .testTag("holiday_date_badge_$date")
+                    },
                 ) {
-                  Text(
-                    text = date.dayOfMonth.toString(),
-                    style =
-                      MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                      ),
-                    color = style?.dateText ?: MaterialTheme.colorScheme.onSurface,
-                  )
-                  Text(
-                    text =
-                      date.dayOfWeek
-                        .getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
-                        .uppercase(Locale.ENGLISH),
-                    style =
-                      MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                      ),
-                    color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-              }
-
-              Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-              ) {
-                dayHolidays.forEachIndexed { idx, holiday ->
-                  if (idx > 0) {
-                    HorizontalDivider(
-                      color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
-                    )
-                  }
-                  Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxSize(),
                   ) {
                     Text(
-                      text = holiday.title,
-                      style = MaterialTheme.typography.titleSmall,
-                      color = MaterialTheme.colorScheme.onSurface,
-                      modifier = Modifier.weight(1f),
+                      text = date.dayOfMonth.toString(),
+                      style =
+                        MaterialTheme.typography.titleMedium.copy(
+                          fontSize = 16.sp,
+                          fontWeight = FontWeight.Bold,
+                        ),
+                      color = style?.dateText ?: MaterialTheme.colorScheme.onSurface,
                     )
+                    Text(
+                      text =
+                        date.dayOfWeek
+                          .getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+                          .uppercase(Locale.ENGLISH),
+                      style =
+                        MaterialTheme.typography.labelSmall.copy(
+                          fontSize = 11.sp,
+                          fontWeight = FontWeight.Bold,
+                        ),
+                      color = style?.dateText ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                }
 
-                    Icon(
-                      painter = painterResource(resolveHolidayIconRes(holiday)),
-                      contentDescription = null,
-                      tint = categoryAccentColor(holiday.category, isDark),
-                      modifier = Modifier.size(18.dp),
-                    )
+                Column(
+                  modifier = Modifier.weight(1f),
+                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                  dayHolidays.forEachIndexed { idx, holiday ->
+                    if (idx > 0) {
+                      HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
+                      )
+                    }
+                    Row(
+                      modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                      Text(
+                        text = holiday.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                      )
+
+                      Icon(
+                        painter = painterResource(resolveHolidayIconRes(holiday)),
+                        contentDescription = null,
+                        tint = categoryAccentColor(holiday.category, isDark),
+                        modifier = Modifier.size(18.dp),
+                      )
+                    }
                   }
                 }
               }
@@ -458,7 +354,5 @@ internal fun CalendarDetailsAndHolidaysList(
           }
         }
       }
-      }
     }
   }
-}

@@ -8,6 +8,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,10 +31,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -56,13 +64,42 @@ internal fun SingleMonthCalendarCard(
   settings: CalendarSettings,
   isDark: Boolean,
   onSelectDate: (LocalDate) -> Unit,
+  onPreviousMonth: () -> Unit,
+  onNextMonth: () -> Unit,
 ) {
+  val currentOnPreviousMonth by rememberUpdatedState(onPreviousMonth)
+  val currentOnNextMonth by rememberUpdatedState(onNextMonth)
+
   Card(
     shape = RoundedCornerShape(14.dp),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    modifier = Modifier.fillMaxWidth(),
+    modifier =
+      Modifier.fillMaxWidth()
+        .pointerInput(Unit) {
+          awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var totalDragX = 0f
+            val dragStart =
+              awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                totalDragX += over
+                change.consume()
+              }
+            if (dragStart != null) {
+              horizontalDrag(dragStart.id) { change ->
+                totalDragX += change.positionChange().x
+                change.consume()
+              }
+              if (totalDragX > 85f) {
+                currentOnPreviousMonth()
+              } else if (totalDragX < -85f) {
+                currentOnNextMonth()
+              }
+            }
+          }
+        }
+        .testTag("calendar_month_card"),
   ) {
     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
       AnimatedContent(

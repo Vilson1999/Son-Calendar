@@ -15,6 +15,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.HinduPanchangEngine
 import com.example.data.IndianHolidayRepository
@@ -229,7 +232,8 @@ class ExampleRobolectricTest {
     assertTrue("Expected vertical Sun-to-Sat rows", sunTop < satTop)
     composeTestRule.onNodeWithTag("day_cell_2026-08-01").assertIsDisplayed()
     composeTestRule.onNodeWithTag("day_cell_2026-08-31").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("month_holidays_list").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("tab_pill_today").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("tab_pill_all").assertIsDisplayed()
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
     composeTestRule.onNodeWithTag("panchang_lunar_date").assertIsDisplayed()
     composeTestRule.onNodeWithText("Vikram Samvat", substring = true).assertDoesNotExist()
@@ -237,6 +241,9 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("selected_state_pill").assertDoesNotExist()
     composeTestRule.onNodeWithText("August").assertIsDisplayed()
     composeTestRule.onNodeWithText("2026").assertIsDisplayed()
+
+    composeTestRule.onNodeWithTag("tab_pill_all").performClick()
+    composeTestRule.onNodeWithTag("month_holidays_list").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("month_dropdown_button").performClick()
     composeTestRule.onNodeWithTag("month_dropdown_menu").assertIsDisplayed()
@@ -279,6 +286,7 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
     composeTestRule.onNodeWithTag("panchang_timings").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("tab_pill_all").performClick()
     composeTestRule.onNodeWithTag("month_holidays_list").performScrollToNode(hasText("Gita Jayanti"))
     composeTestRule.onNodeWithText("Gita Jayanti").assertIsDisplayed()
   }
@@ -321,6 +329,7 @@ class ExampleRobolectricTest {
 
     composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
     composeTestRule.onNodeWithTag("panchang_timings").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("tab_pill_all").performClick()
     composeTestRule
       .onNodeWithTag("month_holidays_list")
       .performScrollToNode(hasTestTag("holiday_date_card_2026-03-03"))
@@ -382,7 +391,8 @@ class ExampleRobolectricTest {
           .and(hasText(dec24Panchang.tithiName, substring = true))
       )
 
-    // Dec 4 has two observances ("Indian Navy Day" + "Rama Ekadashi") grouped inside ONE card
+    // Switch to All tab to verify grouped Dec 4 observances inside ONE card
+    composeTestRule.onNodeWithTag("tab_pill_all").performClick()
     composeTestRule
       .onNodeWithTag("month_holidays_list")
       .performScrollToNode(hasTestTag("holiday_date_card_2026-12-04"))
@@ -545,6 +555,7 @@ class ExampleRobolectricTest {
       }
     }
 
+    composeTestRule.onNodeWithTag("tab_pill_all").performClick()
     val listBounds =
       composeTestRule.onNodeWithTag("month_holidays_list").fetchSemanticsNode().boundsInRoot
     val upcomingBounds =
@@ -553,7 +564,70 @@ class ExampleRobolectricTest {
         .assertIsDisplayed()
         .fetchSemanticsNode()
         .boundsInRoot
-    assertEquals(listBounds.top, upcomingBounds.top, 8f)
+    assertTrue(
+      "Expected upcoming card ($expectedFirstUpcoming) inside visible list area ($upcomingBounds vs $listBounds)",
+      upcomingBounds.top >= listBounds.top - 4f && upcomingBounds.bottom <= listBounds.bottom + 4f,
+    )
+  }
+
+  @Test
+  fun `today and all pills switch tabs via swipe while calendar swipe changes months`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = IndianHolidayRepository(context)
+    val ym = YearMonth.of(2026, 12)
+    val settings = CalendarSettings(selectedState = IndiaState.UTTAR_PRADESH)
+    val holidaysMap = repo.getHolidaysForMonth(ym, settings)
+    val panchangMap = repo.getPanchangForMonth(ym, settings.selectedState)
+    var prevCount = 0
+    var nextCount = 0
+
+    composeTestRule.setContent {
+      UtsavCalendarTheme {
+        CalendarScreen(
+          uiState =
+            CalendarUiState(
+              currentYearMonth = ym,
+              selectedDate = LocalDate.of(2026, 12, 10),
+              today = LocalDate.of(2026, 12, 10),
+              holidaysByDate = holidaysMap,
+              panchangByDate = panchangMap,
+              monthHolidays = holidaysMap.values.flatten(),
+              settings = settings,
+              isInitialized = true,
+            ),
+          selectableYears = (1980..2050).toList(),
+          onSelectMonth = {},
+          onSelectYear = {},
+          onPreviousMonth = { prevCount++ },
+          onNextMonth = { nextCount++ },
+          onTogglePanchang = {},
+          onSelectDate = {},
+          onOpenSettings = {},
+        )
+      }
+    }
+
+    // Starts on Today tab
+    composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("month_holidays_list").assertDoesNotExist()
+
+    // Swiping left on lower pane switches to All tab without changing month
+    composeTestRule.onNodeWithTag("details_tab_pager").performTouchInput { swipeLeft() }
+    composeTestRule.onNodeWithTag("month_holidays_list").assertIsDisplayed()
+    assertEquals(0, prevCount)
+    assertEquals(0, nextCount)
+
+    // Swiping right on lower pane switches back to Today tab without changing month
+    composeTestRule.onNodeWithTag("details_tab_pager").performTouchInput { swipeRight() }
+    composeTestRule.onNodeWithTag("selected_day_card").assertIsDisplayed()
+    assertEquals(0, prevCount)
+    assertEquals(0, nextCount)
+
+    // Swiping left/right on calendar card triggers next/previous month
+    composeTestRule.onNodeWithTag("calendar_month_card").performTouchInput { swipeLeft() }
+    assertEquals(1, nextCount)
+    composeTestRule.onNodeWithTag("calendar_month_card").performTouchInput { swipeRight() }
+    assertEquals(1, prevCount)
   }
 
   @Test

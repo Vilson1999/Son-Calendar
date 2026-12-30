@@ -11,4 +11,8 @@
     <string name="folder_appearance">Appearance &amp; Panchang</string>
     <string name="about_developer_name">Vilson Sonkar</string>
     <string name="festivals_and_holidays">All India Festivals &amp; Holidays</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_all">All</string>
+    <string name="no_festival_today">No festival or holiday on this date</string>
+    <string name="no_holidays_month">No festivals or holidays this month</string>
 </resources>

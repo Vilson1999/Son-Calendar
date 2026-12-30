@@ -1,9 +1,5 @@
 package com.example.ui
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,11 +12,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.isDarkThemeActive
 import java.time.LocalDate
@@ -40,33 +32,8 @@ fun CalendarScreen(
 ) {
   val isDark = isDarkThemeActive(uiState.settings.themePreference)
 
-  val currentOnPreviousMonth by rememberUpdatedState(onPreviousMonth)
-  val currentOnNextMonth by rememberUpdatedState(onNextMonth)
-
   Scaffold(
-    modifier =
-      Modifier.fillMaxSize().pointerInput(Unit) {
-        awaitEachGesture {
-          val down = awaitFirstDown(requireUnconsumed = false)
-          var totalDragX = 0f
-          val dragStart =
-            awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
-              totalDragX += over
-              change.consume()
-            }
-          if (dragStart != null) {
-            horizontalDrag(dragStart.id) { change ->
-              totalDragX += change.positionChange().x
-              change.consume()
-            }
-            if (totalDragX > 85f) {
-              currentOnPreviousMonth()
-            } else if (totalDragX < -85f) {
-              currentOnNextMonth()
-            }
-          }
-        }
-      },
+    modifier = Modifier.fillMaxSize(),
     containerColor = MaterialTheme.colorScheme.background,
     contentWindowInsets = WindowInsets.safeDrawing,
     topBar = {
@@ -94,6 +61,8 @@ fun CalendarScreen(
           settings = uiState.settings,
           isDark = isDark,
           onSelectDate = onSelectDate,
+          onPreviousMonth = onPreviousMonth,
+          onNextMonth = onNextMonth,
         )
       }
       val detailsList: @Composable (Modifier) -> Unit = { paneModifier ->
@@ -127,7 +96,7 @@ fun CalendarScreen(
       } else {
         Column(
           modifier = Modifier.fillMaxSize(),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
           calendarCard()
           detailsList(Modifier.weight(1f))
