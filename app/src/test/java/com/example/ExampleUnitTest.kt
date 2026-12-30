@@ -319,4 +319,48 @@ class ExampleUnitTest {
       }
     assertTrue("Expected Ujjain Simhastha Shahi Snan in 2028", ujjain2028.any { "Ujjain Simhastha" in it.title })
   }
+
+  @Test
+  fun holiday_icon_mapping_assigns_distinct_icons_per_event_type() {
+    val d = LocalDate.of(2026, 1, 1)
+    fun sample(title: String, category: HolidayCategory, stateTag: String) =
+      IndianHoliday(d, title, category, IndiaRegion.ALL_INDIA, stateTag, "")
+
+    assertEquals(
+      R.drawable.ic_event_eclipse,
+      com.example.ui.resolveHolidayIconRes(sample("Purna Chandra Grahan", HolidayCategory.FESTIVAL, "Visible")),
+    )
+    assertEquals(
+      R.drawable.ic_event_snan,
+      com.example.ui.resolveHolidayIconRes(sample("Mauni Amavasya (Sangam Snan)", HolidayCategory.FESTIVAL, "Prayagraj")),
+    )
+    assertEquals(
+      R.drawable.ic_event_muslim,
+      com.example.ui.resolveHolidayIconRes(sample("Eid-ul-Fitr", HolidayCategory.FESTIVAL, "Muslim")),
+    )
+    assertEquals(
+      R.drawable.ic_event_christian,
+      com.example.ui.resolveHolidayIconRes(sample("Christmas", HolidayCategory.FESTIVAL, "Christian")),
+    )
+    assertEquals(
+      R.drawable.ic_event_national,
+      com.example.ui.resolveHolidayIconRes(sample("Republic Day", HolidayCategory.NATIONAL, "India")),
+    )
+    assertEquals(
+      R.drawable.ic_event_jayanti,
+      com.example.ui.resolveHolidayIconRes(sample("Guru Nanak Jayanti", HolidayCategory.JAYANTI, "Sikh")),
+    )
+    assertEquals(
+      R.drawable.ic_event_day,
+      com.example.ui.resolveHolidayIconRes(sample("Teachers' Day", HolidayCategory.DAYS, "India")),
+    )
+    assertEquals(
+      R.drawable.ic_event_panchang,
+      com.example.ui.resolveHolidayIconRes(sample("Pradosh Vrat", HolidayCategory.PANCHANG, "All India")),
+    )
+    assertEquals(
+      R.drawable.ic_event_diya,
+      com.example.ui.resolveHolidayIconRes(sample("Diwali", HolidayCategory.FESTIVAL, "Hindu")),
+    )
+  }
 }
